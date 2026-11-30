@@ -153,8 +153,8 @@
   {const v=read(KEY+'size');if(SIZES[v])setting('size').value=v}
   // factory design = a new page with no old printer calibration, and each size has its own gap / left-right shift:
   // 3-up starts at the roll's real 1.5 mm gap, 2-up at the Jaymart roll's saved values (no extra)
-  const perSize=design==='factory';let curSize=setting('size').value;let prn=read(KEY+'printer')==='tsc'?'tsc':'birch';let locked=design==='factory'&&read(KEY+'locked')!=='0'; // locked = every computer prints with the standard values, whatever was adjusted here before
-  const sfx=()=>curSize+(prn==='tsc'?'@tsc':''); // each printer keeps its own position adjustments (Birch = the values saved before printers were added)
+  const perSize=design==='factory';let curSize=setting('size').value;const PRNS=['birch','tsc','xprinter'];let prn=PRNS.includes(read(KEY+'printer'))?read(KEY+'printer'):'birch';let locked=design==='factory'&&read(KEY+'locked')!=='0'; // locked = every computer prints with the standard values, whatever was adjusted here before
+  const sfx=()=>curSize+(prn==='birch'?'':'@'+prn); // each printer keeps its own position adjustments (Birch = the values saved before printers were added)
   const PS=['gapX','shiftX','shift','pitch','bcX','bcY','bcS','txX','txY','txS'],PS_DEF=(k,sz)=>k==='bcS'||k==='txS'?'100':'0'; // a row is exactly one label high: the printer's own gap sensor (die-cut stock) finds the next label
   const sizeVals=()=>{for(const k of PS){const el=setting(k);if(!el)continue;const v=read(KEY+k+'_'+sfx());el.value=locked?PS_DEF(k,curSize):(v??PS_DEF(k,curSize))}};
   // one-time: a 3-up row spacing of 0 saved before the roll's 3 mm gap became the default is moved to 3 (else every row after the first drifts)
@@ -402,7 +402,7 @@
    else if(act==='print')print(false);
    else if(act==='test')print(true);
   });
-  return{locked:()=>locked,setLocked:b=>{b=!!b;if(b===locked)return;if(!locked&&perSize)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}locked=b;write(KEY+'locked',b?'1':'0');sizeVals();save()},printer:()=>prn,setPrinter:p=>{p=p==='tsc'?'tsc':'birch';if(p===prn)return;if(perSize&&!locked)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}prn=p;write(KEY+'printer',p);sizeVals();save()},update,reset:()=>kept.clear(),paper:()=>{const q=profile();return{w:q.pageW,h:q.rowPitch}}}; // the page one printed row uses, in mm
+  return{locked:()=>locked,setLocked:b=>{b=!!b;if(b===locked)return;if(!locked&&perSize)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}locked=b;write(KEY+'locked',b?'1':'0');sizeVals();save()},printer:()=>prn,setPrinter:p=>{p=PRNS.includes(p)?p:'birch';if(p===prn)return;if(perSize&&!locked)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}prn=p;write(KEY+'printer',p);sizeVals();save()},update,reset:()=>kept.clear(),paper:()=>{const q=profile();return{w:q.pageW,h:q.rowPitch}}}; // the page one printed row uses, in mm
  }
  window.GVProductStickers={mount,ready:()=>loadCatalogNames()};
 })();
