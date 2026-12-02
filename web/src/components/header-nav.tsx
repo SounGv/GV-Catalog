@@ -46,6 +46,7 @@ const STATIC_TOOLS = [
 /** Shipping (จัดส่ง) tools — forms handed to the carrier; its own menu. */
 const SHIPPING_TOOLS = [
   { href: "/tools/itcity-ship/index.html", label: "ใบส่งสาขา IT City (ฟอร์ม ORDER ขนส่ง)" },
+  { href: "/tools/doc-return/index.html", label: "ใบแปะนำเอกสารกลับ 4×6 (DHL)" },
 ];
 
 /** Receiving department (ฝ่ายรับเข้า) tools — its own menu, separate from the PO converters. */

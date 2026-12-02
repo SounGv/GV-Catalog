@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ใบแปะนำเอกสารกลับ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,400;0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
+<style>
+/* Document-return label stuck on the carton for the carrier (DHL): who ships, which customer, whether the driver
+   brings documents back (some / all / none), which document, a note, and signature boxes. 6x4 in layout,
+   printed on 4x6 in portrait stock (rotated, as the label printer feeds it) or on 6x4 in landscape stock. */
+:root{--ink:#18232b;--nav:#18364c;--accent:#185c45;--soft:#e8f2ed;--bg:#f7f8fa;--surface:#fff;--line:#e5e9ed;--line2:#cfd6dc;--muted:#64748b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Sarabun","Segoe UI",sans-serif}
+a.back{display:inline-block;margin:0 20px}
+.top{background:var(--nav);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+.top img{height:36px}
+.top h1{margin:0;font-size:19px;line-height:1.35}
+.top span{color:#aebfcc;font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;padding:20px;max-width:1280px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+main>*{min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card+.card{margin-top:14px}
+.step{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:10px}
+.step i{font-style:normal;background:var(--accent);color:#fff;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+label small{font-weight:400;color:var(--muted)}
+input,textarea{width:100%;min-height:44px;border:1px solid var(--line2);border-radius:10px;padding:8px 12px;font:inherit;background:#fff;color:inherit}
+textarea{min-height:88px;resize:vertical}
+input:focus,textarea:focus{outline:3px solid #185c4533;border-color:var(--accent)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;min-height:40px;border:1px dashed var(--line2);background:#fff;border-radius:99px;padding:0 14px;font:inherit;font-size:14px;cursor:pointer;color:inherit}
+.chip:hover,.chip:focus-visible{border-color:var(--accent);color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg2{grid-template-columns:repeat(2,1fr)}
+.seg button{min-height:52px;border:2px solid var(--line2);background:#fff;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;line-height:1.25;color:inherit;padding:4px}
+.seg button small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.seg button.on{border-color:var(--accent);background:var(--soft);color:var(--accent)}
+.chk{display:flex;align-items:center;gap:8px;font-weight:400;margin:10px 0 0;min-height:44px}
+.chk input{width:22px;min-height:22px;flex:none}
+.go{width:100%;min-height:56px;margin-top:14px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
+.go b{background:#fff;color:var(--accent);border-radius:6px;padding:0 8px;margin-left:6px}
+.prevhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.prevhead span{color:var(--muted);font-size:14px}
+.stage{background:#e9edf0;border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;justify-content:center;align-items:flex-start;min-height:420px}
+.wrap{position:relative;flex:none;box-shadow:0 2px 10px #18232b26;background:#fff;overflow:hidden}
+.note{color:var(--muted);font-size:13px;margin:8px 0 0}
+
+/* ---- the label (always drawn 152.4 x 101.6 mm, rotated for 4x6 portrait stock) ---- */
+.page{background:#fff;position:relative;overflow:hidden}
+.page.rot .lbl{position:absolute;left:0;top:0;transform-origin:0 0;transform:translateX(101.6mm) rotate(90deg)}
+.lbl{width:152.4mm;height:101.6mm;padding:4mm;background:#fff;color:#000;font-family:"Sarabun","Segoe UI",sans-serif}
+.g{width:100%;height:100%;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:14mm 21mm 1fr 21mm;border:.35mm solid #000}
+.g>div{border-right:.35mm solid #000;border-bottom:.35mm solid #000;display:flex;align-items:center;min-width:0;overflow:hidden}
+.g>div.r{border-right:0}.g>div.b{border-bottom:0}
+.h{justify-content:center;font:800 19pt/1.1 "Sarabun",sans-serif;white-space:nowrap;padding:0 2mm}
+.h1{grid-column:1/2}.h2{grid-column:2/4}
+.opt{gap:2.5mm;padding:0 2.5mm;font:600 12pt/1.25 "Sarabun",sans-serif;text-align:center;justify-content:center}
+.bx{flex:none;width:8mm;height:8mm;border:.4mm solid #000;display:grid;place-items:center;font:800 17pt/1 Arial,sans-serif}
+.bx.sm{width:6mm;height:6mm;font-size:13pt}
+.left{grid-column:1/2;display:grid!important;grid-template-rows:1fr 1fr;align-items:stretch!important;padding:0!important}
+.left>div{display:flex;align-items:center;gap:2mm;padding:0 2mm;font:600 10.5pt/1.25 "Sarabun",sans-serif;min-width:0}
+.left>div+div{border-top:.35mm solid #000}
+.msg{grid-column:2/4;justify-content:center;text-align:center;padding:2mm 4mm;font:italic 700 14pt/1.35 "Sarabun",sans-serif;white-space:pre-line}
+.sig{flex-direction:column;justify-content:flex-end!important;padding-bottom:1.5mm;font:italic 400 10.5pt/1.2 "Sarabun",sans-serif}
+.car{justify-content:flex-start!important;align-items:flex-end!important;padding:0 0 1.5mm 2mm;font:italic 800 13pt/1 Arial,sans-serif;letter-spacing:.5mm}
+#print{display:none}
+@media print{
+ body{background:#fff}
+ a.back,.top,main{display:none!important}
+ #print{display:block}
+ #print .page{page-break-after:always;break-after:page}
+ #print .page:last-child{page-break-after:auto;break-after:auto}
+}
+</style>
+<style id="pageSize">@page{size:4in 6in;margin:0}</style>
+<link rel="stylesheet" href="../shared/gv-header.css">
+</head>
+<body>
+<a class="back" href="/">&lsaquo; กลับหน้าหลัก</a>
+<header class="top"><img src="../shared/gv-mark.png" alt="GV"><div><h1>ใบแปะนำเอกสารกลับ</h1><span>ใบแปะลังบอกขนส่งว่าต้องนำเอกสารกลับหรือไม่ · 4 × 6 นิ้ว</span></div></header>
+<main>
+ <section>
+  <div class="card">
+   <div class="step"><i>1</i>ส่งถึงใคร</div>
+   <label>ลูกค้าที่เคยพิมพ์ <small>(กดแล้วเติมให้)</small></label>
+   <div class="chips" id="recent"></div>
+   <div class="row">
+    <div><label for="from">ผู้ส่ง</label><input id="from" value="Gadget Villa" autocomplete="off"></div>
+    <div><label for="to">ลูกค้าปลายทาง</label><input id="to" value="YA Sales &amp; Service" autocomplete="off"></div>
+   </div>
+   <label for="carrier">ขนส่ง</label>
+   <input id="carrier" value="DHL" autocomplete="off">
+  </div>
+  <div class="card">
+   <div class="step"><i>2</i>เอกสารนำกลับ</div>
+   <div class="seg" id="mode">
+    <button type="button" data-v="some">นำกลับ<small>บางส่วน</small></button>
+    <button type="button" data-v="all" class="on">นำกลับ<small>ทั้งหมด</small></button>
+    <button type="button" data-v="none">ไม่มี<small>เอกสารนำกลับ</small></button>
+   </div>
+   <label class="chk"><input type="checkbox" id="doc1" checked><span>ใบส่งสินค้า สีขาว ที่พับมุม (สำเนา)</span></label>
+   <label for="doc2">เอกสารอื่น <small>(ช่องที่ 2 ซ้ายมือ · ไม่ใส่ก็ได้)</small></label>
+   <input id="doc2" autocomplete="off" placeholder="เช่น ใบกำกับภาษี สีฟ้า">
+   <label for="msg">ข้อความถึงพนักงานขนส่ง</label>
+   <textarea id="msg">เอกสารนำกลับ 1 ใบ A4 สีขาว ให้ลูกค้าปลายทางประทับตราและลงลายเซ็นต์ลูกค้า พนักงานนำเอกสารกลับทั้งหมด</textarea>
+  </div>
+  <div class="card">
+   <div class="step"><i>3</i>กระดาษและจำนวน</div>
+   <div class="seg seg2" id="size">
+    <button type="button" data-v="p" class="on">4 × 6 นิ้ว<small>ม้วนแนวตั้ง · หมุนพิมพ์</small></button>
+    <button type="button" data-v="l">6 × 4 นิ้ว<small>ม้วนแนวนอน</small></button>
+   </div>
+   <label for="n">จำนวนใบ <small>(ลังละ 1 ใบ)</small></label>
+   <input id="n" type="number" min="1" max="200" value="1" inputmode="numeric">
+   <button class="go" id="go" type="button">พิมพ์ใบแปะ <b id="tot">1</b> ใบ</button>
+   <p class="note">ตอนพิมพ์ เลือกเครื่องพิมพ์ใบแปะ ขนาดกระดาษตรงกับที่เลือก Margins = ไม่มี และ Scale = 100</p>
+  </div>
+ </section>
+ <section class="card">
+  <div class="prevhead"><b>ตัวอย่างก่อนพิมพ์</b><span id="cap"></span></div>
+  <div class="stage" id="stage"></div>
+ </section>
+</main>
+<div id="print"></div>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const KEY='gv-doc-return';
+const SIZES={p:{w:101.6,h:152.4,page:'4in 6in',name:'4 × 6 นิ้ว (หมุน)'},l:{w:152.4,h:101.6,page:'6in 4in',name:'6 × 4 นิ้ว'}};
+let st={mode:'all',size:'p',recent:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s){st={...st,...s};if(!Array.isArray(st.recent))st.recent=[]}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,Math.floor(Number(v)||a)));
+const box=(on,sm)=>`<span class="bx${sm?' sm':''}">${on?'X':''}</span>`;
+
+function recentChips(){$('recent').innerHTML=st.recent.length?st.recent.map(r=>`<button type="button" class="chip" data-to="${esc(r.to)}" data-msg="${esc(r.msg||'')}">${esc(r.to)}</button>`).join(''):'<span class="note" style="margin:0">ยังไม่มี — พิมพ์ครั้งแรกแล้วระบบจะจำชื่อลูกค้าไว้</span>'}
+
+function label(){
+ const m=st.mode,d2=$('doc2').value.trim();
+ return `<div class="lbl"><div class="g">
+  <div class="h h1">${esc($('from').value.trim())}</div><div class="h h2 r">${esc($('to').value.trim())}</div>
+  <div class="opt">${box(m==='some')}<span>นำเอกสารกลับ<br>บางส่วน</span></div>
+  <div class="opt">${box(m==='all')}<span>นำเอกสารกลับ<br>ทั้งหมด</span></div>
+  <div class="opt r">${box(m==='none')}<span>ไม่มี<br>เอกสารนำกลับ</span></div>
+  <div class="left"><div>${box($('doc1').checked,1)}<span>ใบส่งสินค้า สีขาว<br>ที่พับมุม (สำเนา)</span></div><div>${d2?box(true,1)+`<span>${esc(d2)}</span>`:''}</div></div>
+  <div class="msg r">${esc($('msg').value.trim())}</div>
+  <div class="car b">${esc($('carrier').value.trim())}</div>
+  <div class="sig b">ลงชื่อผู้ส่ง ${esc($('carrier').value.trim())}</div>
+  <div class="sig b r">ลงชื่อผู้รับ</div>
+ </div></div>`;
+}
+function page(){const z=SIZES[st.size];return `<div class="page${st.size==='p'?' rot':''}" style="width:${z.w}mm;height:${z.h}mm">${label()}</div>`}
+// shrink the customer name and the note until they fit their cells
+function fitAll(root){root.querySelectorAll('.h2,.msg').forEach(el=>{let s=el.classList.contains('h2')?19:14;el.style.fontSize=s+'pt';while(s>8&&(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)){s-=.5;el.style.fontSize=s+'pt'}})}
+function draw(){
+ const z=SIZES[st.size],n=clamp($('n').value,1,200);
+ const scale=Math.min(1,($('stage').clientWidth-48)/(z.w*3.78),(st.size==='p'?560:380)/(z.h*3.78));
+ $('tot').textContent=n;
+ $('cap').textContent=`${z.name} · ${n} ใบ`;
+ $('stage').innerHTML=`<div class="wrap" style="width:${z.w*3.78*scale}px;height:${z.h*3.78*scale}px"><div style="transform:scale(${scale});transform-origin:0 0">${page()}</div></div>`;
+ fitAll($('stage'));
+ for(const g of ['mode','size'])document.querySelectorAll(`#${g} button`).forEach(b=>b.classList.toggle('on',b.dataset.v===st[g]));
+}
+['from','to','carrier','doc1','doc2','msg','n'].forEach(id=>$(id).addEventListener('input',draw));
+for(const g of ['mode','size'])$(g).addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;st[g]=b.dataset.v;save();draw()});
+$('recent').addEventListener('click',e=>{const b=e.target.closest('[data-to]');if(!b)return;$('to').value=b.dataset.to;if(b.dataset.msg)$('msg').value=b.dataset.msg;draw()});
+$('go').addEventListener('click',()=>{
+ const z=SIZES[st.size],n=clamp($('n').value,1,200);
+ $('pageSize').textContent=`@page{size:${z.page};margin:0}`;
+ $('print').innerHTML=Array.from({length:n},page).join('');
+ $('print').style.cssText='display:block;position:absolute;left:-9999px;top:0';fitAll($('print'));$('print').style.cssText='';
+ const to=$('to').value.trim();
+ if(to){st.recent=[{to,msg:$('msg').value.trim()},...st.recent.filter(r=>r.to!==to)].slice(0,6);save();recentChips()}
+ window.print();
+});
+addEventListener('resize',draw);
+recentChips();(document.fonts?document.fonts.ready:Promise.resolve()).then(draw);draw();
+})();
+</script>
+<script src="/tools/shared/back-link.js"></script>
+</body>
+</html>
