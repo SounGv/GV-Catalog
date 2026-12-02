@@ -565,6 +565,13 @@
       if (/^(oe|lo|o|e|a|ee)$/i.test(head[head.length - 1] || "")) head.pop(); // highlighted qty read as letters
       // leading row number: "1", "I", "2"
       if (head.length && /^[0-9Il|]{1,2}[.)]?$/.test(head[0])) head = head.slice(1);
+      // A 13-digit EAN on the row (IT City POs: "AC2-001265 6957303874279 UGREEN …") is the product barcode:
+      // use it as the code so the catalog matches it exactly, and drop the item no. + barcode from the name.
+      const ean = (head.join(" ").match(/\b(\d{13})\b/) || [])[1] || "";
+      if (ean) {
+        const at = head.findIndex((t) => t === ean);
+        if (at >= 0 && at <= 2) head = head.slice(at + 1);
+      }
       const desc = head.join(" ").trim();
       if (desc.length > 140 || (desc.match(/[A-Za-z]{3,}/g) || []).length < 2) continue;
       if (JUNK_LINE.test(desc)) continue;
@@ -580,7 +587,7 @@
         qtyFrom = "read";
       }
       // customer code: a 9–12 digit number on this row or alone on the line just above
-      const code = (line.match(/\b(\d{9,12})\b/) || (raw[li - 1] || "").trim().match(/^(\d{9,12})$/) || [])[1] || "";
+      const code = ean || (line.match(/\b(\d{9,12})\b/) || (raw[li - 1] || "").trim().match(/^(\d{9,12})$/) || [])[1] || "";
       rows.push({ sku: code, name: desc, qty, qtyFrom, conf: qty ? 0.85 : 0.5 });
     }
     return rows;

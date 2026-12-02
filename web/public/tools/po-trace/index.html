@@ -207,7 +207,7 @@
     <button><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>ค้นหา</button>
   </nav>
   <div class="toast" id="toast" role="status"></div>
-  <script src="/tools/po-trace/po-match.js?v=5"></script>
+  <script src="/tools/po-trace/po-match.js?v=6"></script>
   <script>
     const toast=document.getElementById('toast');
     function showToast(message){toast.textContent=message;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2400)}
@@ -229,7 +229,18 @@
     document.getElementById('cancelOcrBtn').addEventListener('click',()=>{pendingOcr=null;closeOcr();showToast('ยกเลิกการตรวจ OCR')});
     ocrModal.addEventListener('click',e=>{if(e.target===ocrModal)closeOcr()});
 
-    function loadScript(src){return new Promise((resolve,reject)=>{if(document.querySelector(`script[data-src="${src}"]`)){resolve();return}const s=document.createElement('script');s.src=src;s.async=true;s.dataset.src=src;s.onload=()=>resolve();s.onerror=()=>reject(new Error('โหลดสคริปต์ไม่สำเร็จ'));document.head.appendChild(s)})}
+    // One promise per script: a second caller waits for the same load; a failed load is forgotten so the next try loads again.
+    const scriptLoads=new Map();
+    function loadScript(src){
+      if(scriptLoads.has(src))return scriptLoads.get(src);
+      const p=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=()=>resolve();s.onerror=()=>{s.remove();scriptLoads.delete(src);reject(new Error('โหลดตัวอ่านไฟล์ไม่สำเร็จ — ลองใหม่อีกครั้ง'))};document.head.appendChild(s)});
+      scriptLoads.set(src,p);return p;
+    }
+    // Readers are served from this site (no internet needed in the warehouse): same files the IT City / receiving tools use.
+    const XLSX_SRC='/tools/receiving/xlsx.full.min.js';
+    const OCR_OPTS={workerPath:'/tools/shared/ocr/worker.min.js',corePath:'/tools/shared/ocr/',langPath:'/tools/shared/ocr/',gzip:true,workerBlobURL:false};
+    let pdfjsLoad=null;
+    const loadPdfjs=()=>pdfjsLoad||(pdfjsLoad=import('/tools/shared/pdf.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc='/tools/shared/pdf.worker.mjs';return m}).catch(e=>{pdfjsLoad=null;throw new Error('โหลดตัวอ่าน PDF ไม่สำเร็จ — ลองใหม่อีกครั้ง')}));
     function escAttr(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
     function matchBadge(row){
       const st=String(row.matchStatus||'').toLowerCase();
@@ -238,8 +249,23 @@
       if(st==='ambiguous')return `<span class="ocr-conf mid">หลายตัวเลือก</span><div class="ocr-cust">${escAttr(row.matchReason||'')}</div>`;
       return `<span class="ocr-conf lo">ไม่พบ</span><div class="ocr-cust">${escAttr(row.matchReason||'เลือก SKU เอง')}</div>`;
     }
-    function guessCustomer(name){const n=name.toLowerCase();if(/jaymart|jm/.test(n))return'Jaymart';if(/itcity|it.?city/.test(n))return'IT City';if(/com.?7|com7/.test(n))return'Com7';if(/officemate|ofm/.test(n))return'OfficeMate';if(/ais/.test(n))return'AIS';if(/jib/.test(n))return'JIB';return'ลูกค้าทั่วไป'}
-    function guessPo(name){const m=name.match(/(?:PO|PR|QS|ORD)[-_]?([A-Z0-9-]{4,})/i)||name.match(/(\d{6,})/);return m?m[0].toUpperCase().replace(/^ORD/,'PO'):`PO-${Date.now().toString().slice(-8)}`}
+    // Whole words only ("Raised" must not read as AIS, "JMS" not as Jaymart). The file name is checked before the sheet text.
+    function guessCustomer(fileName,text=''){
+      // "word" = not touching another letter, so Re_JM / JM-2611 still count but JMS / Raised do not
+      const W=s=>`(?<![a-z])(?:${s})(?![a-z])`;
+      const rules=[[new RegExp(W('jaymart|jm')+'|เจ\\s*มาร์ท','i'),'Jaymart'],[new RegExp(W('it\\s*\\.?\\s*city')+'|ไอที\\s*ซิตี้','i'),'IT City'],[new RegExp(W('com\\s*-?\\s*7|comseven')+'|คอมเซเว่น','i'),'Com7'],[new RegExp(W('officemate|ofm'),'i'),'OfficeMate'],[new RegExp(W('ais'),'i'),'AIS'],[new RegExp(W('jib')+'|เจ\\.?\\s*ไอ\\.?\\s*บี','i'),'JIB'],[new RegExp(W('advice')+'|แอดไวซ์','i'),'Advice']];
+      for(const src of [fileName,text])for(const [re,name] of rules)if(re.test(src||''))return name;
+      return'ลูกค้าทั่วไป';
+    }
+    // A PO / PR number needs a digit right after the prefix (POWERBANK, PRO are words, not numbers). Nothing found →
+    // the file name, which staff can see and fix, instead of a phone number or a made-up value.
+    function guessPo(fileName,text=''){
+      const re=/\b(?:PO|PR|QS)[-_ ]?\d[\dA-Z-]{3,}\b/i;
+      const label=String(text).match(/(?:PO\s*No\.?|เลขที่\s*PO|Order\s*No\.?|เลขที่ใบสั่งซื้อ)\s*[:：]?\s*([A-Z0-9][A-Z0-9-]{4,})/i);
+      const m=String(fileName).match(re)||(label&&{0:label[1]})||String(text).match(re);
+      if(m)return m[0].replace(/\s+/g,'').toUpperCase();
+      return String(fileName||'').replace(/\.[^.]+$/,'').trim().slice(0,40);
+    }
     function setOcrStatus(text,kind=''){ocrStatus.textContent=text;ocrStatus.className='ocr-status'+(kind?` ${kind}`:'')}
 
     let catalogIndex=null;
@@ -339,51 +365,121 @@
       return{po:document.getElementById('ocrPo').value.trim(),customer:document.getElementById('ocrCustomer').value.trim(),due:document.getElementById('ocrDue').value.trim()||'ยังไม่ระบุ',lines};
     }
 
-    async function parseExcel(file){
-      await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
-      const buf=await file.arrayBuffer();
-      const wb=window.XLSX.read(buf,{type:'array'});
-      const sheet=wb.Sheets[wb.SheetNames[0]];
-      const rows=window.XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
-      if(!rows.length)throw new Error('ชีตว่าง');
-      const header=rows[0].map(c=>String(c).toLowerCase());
-      const findCol=(keys)=>header.findIndex(h=>keys.some(k=>h.includes(k)));
-      let skuCol=findCol(['sku','รหัส','item','code','model']);
-      let nameCol=findCol(['name','desc','รายละเอียด','ชื่อ','สินค้า','product']);
-      let qtyCol=findCol(['qty','quantity','จำนวน','unit','ชิ้น','qnty']);
-      if(skuCol<0)skuCol=0;if(nameCol<0)nameCol=Math.min(1,header.length-1);if(qtyCol<0)qtyCol=Math.min(2,header.length-1);
-      const lines=[];
-      for(let r=1;r<rows.length&&lines.length<80;r++){
-        const row=rows[r];if(!row||!row.length)continue;
-        const sku=String(row[skuCol]||'').trim();const name=String(row[nameCol]||'').trim();const qty=Number(String(row[qtyCol]||'').replace(/,/g,''));
-        if(!sku&&!name)continue;if(!(qty>0)&&!sku&&!name)continue;
-        lines.push({sku,name:name||sku,qty:qty>0?qty:1,conf:0.9});
+    /* ---------- Excel ----------
+     * Real order files have title rows above the table, several sheets, and either one qty column or one column per
+     * branch (Jaymart). Find the header row on any sheet, prefer an exact code header (ITEM_CODE, SKU, Barcode) and a
+     * qty / total header; with no qty header, add up the whole-number branch columns. Price columns never count as qty. */
+    const CODE_HDR=/^(item[_ ]?code|sku|barcode|บาร์โค้ด|รหัสสินค้า|product[_ ]?code|item[_ ]?no\.?|part[_ ]?no\.?|material|article|รหัส)$/i;
+    const CODE_HDR_LOOSE=/item[_ ]?code|\bsku\b|barcode|บาร์โค้ด|รหัสสินค้า|product\s*code|part\s*no/i;
+    const NOT_CODE=/ไปรษณีย์|postal|zip|client|branch|สาขา|customer|ลูกค้า|vendor|supplier|order\s*no/i;
+    const DESC_HDR=/desc|name|ชื่อ|รายละเอียด|รายการ|product|สินค้า/i;
+    const QTY_HDR=/^(qty|q'?ty|quantity|จำนวน|จำนวนสั่ง|order\s*qty|pcs|ชิ้น|unit|ผลรวมทั้งหมด|รวมจำนวน|total\s*qty|grand\s*total|total)/i;
+    const MONEY_HDR=/cost|price|ราคา|amount|บาท|value|มูลค่า|vat|discount|ส่วนลด|weight|น้ำหนัก/i;
+    const cellNum=v=>{if(typeof v==='number')return v;const t=String(v??'').replace(/,/g,'').trim();return t&&/^-?\d+(\.\d+)?$/.test(t)?Number(t):NaN};
+
+    function excelTable(rows){
+      let best=null;
+      for(let r=0;r<Math.min(rows.length,25);r++){
+        const head=(rows[r]||[]).map(c=>String(c??'').trim());
+        const above=(rows[r-1]||[]).map(c=>String(c??'').trim());
+        let codeCol=head.findIndex(h=>CODE_HDR.test(h)&&!NOT_CODE.test(h));
+        if(codeCol<0)codeCol=head.findIndex(h=>CODE_HDR_LOOSE.test(h)&&!NOT_CODE.test(h));
+        const descCol=head.findIndex((h,c)=>c!==codeCol&&DESC_HDR.test(h)&&!NOT_CODE.test(h)&&!MONEY_HDR.test(h));
+        if(codeCol<0&&descCol<0)continue;
+        const data=rows.slice(r+1).filter(row=>row&&row.some(c=>String(c??'').trim()));
+        const sample=data.slice(0,40);
+        const width=Math.max(head.length,above.length,...sample.map(x=>x.length));
+        const numericCol=c=>{const v=sample.map(x=>cellNum(x[c])).filter(n=>!Number.isNaN(n));return v.length>0&&v.every(n=>Number.isInteger(n)&&n>=0&&n<100000)};
+        let qtyCol=-1;
+        for(let c=0;c<width;c++){
+          if(c===codeCol||c===descCol)continue;
+          const h=head[c]||'',u=above[c]||'';
+          if((QTY_HDR.test(h)&&!MONEY_HDR.test(h))||(!h&&QTY_HDR.test(u)&&!MONEY_HDR.test(u))){if(numericCol(c)){qtyCol=c;break}}
+        }
+        const sumCols=[];
+        if(qtyCol<0)for(let c=0;c<width;c++){
+          if(c===codeCol||c===descCol)continue;
+          const h=head[c]||'',u=above[c]||'';
+          if(MONEY_HDR.test(h)||MONEY_HDR.test(u))continue;
+          if(sample.some(x=>String(x[c]??'').trim())&&numericCol(c))sumCols.push(c);
+        }
+        if(qtyCol<0&&!sumCols.length)continue;
+        const score=(codeCol>=0?1000:0)+(qtyCol>=0?500:0)+data.length;
+        if(!best||score>best.score)best={r,codeCol,descCol,qtyCol,sumCols,score,head};
       }
-      if(!lines.length)throw new Error('ไม่พบแถวสินค้าในไฟล์ Excel');
-      const blob=rows.flat().map(String).join(' ');
-      return{po:guessPo(file.name+' '+blob),customer:guessCustomer(file.name+' '+blob),due:'ยังไม่ระบุ',lines,method:'อ่านจาก Excel'};
+      return best;
     }
 
-    async function parsePdfText(file){
-      await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-      const data=new Uint8Array(await file.arrayBuffer());
-      const pdf=await window.pdfjsLib.getDocument({data}).promise;
+    async function parseExcel(file){
+      await loadScript(XLSX_SRC);
+      const wb=window.XLSX.read(await file.arrayBuffer(),{type:'array'});
+      let pick=null;
+      for(const name of wb.SheetNames){
+        const rows=window.XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',raw:true});
+        const t=excelTable(rows);
+        if(t&&(!pick||t.score>pick.t.score))pick={name,rows,t};
+      }
+      if(!pick)throw new Error('ไม่พบตารางสินค้าในไฟล์ Excel (ต้องมีคอลัมน์รหัส/ชื่อสินค้า และจำนวน)');
+      const {rows,t}=pick;
+      const headText=new Set(t.head.map(h=>h.toLowerCase()).filter(Boolean));
+      const merged=new Map();let skipped=0;
+      for(const row of rows.slice(t.r+1)){
+        if(!row)continue;
+        const code=t.codeCol>=0?String(row[t.codeCol]??'').trim():'';
+        const desc=t.descCol>=0?String(row[t.descCol]??'').trim():'';
+        if(!code&&!desc)continue;
+        if(headText.has(code.toLowerCase())||headText.has(desc.toLowerCase()))continue; // a repeated header row
+        if(/^(รวม|ผลรวม|total|grand\s*total|sum)\b/i.test(code||desc))continue;
+        if(code&&!/[0-9A-Za-z]{3}/.test(code)&&!desc)continue;
+        const qty=t.qtyCol>=0?cellNum(row[t.qtyCol]):t.sumCols.reduce((s,c)=>{const n=cellNum(row[c]);return s+(Number.isNaN(n)?0:n)},0);
+        if(!(qty>0)){skipped++;continue}
+        const key=(code||desc).toUpperCase();
+        const prev=merged.get(key);
+        if(prev)prev.qty+=qty;
+        else merged.set(key,{sku:code,name:desc||code,qty,qtyFrom:'read',conf:0.9});
+      }
+      const lines=[...merged.values()].map(l=>Number.isInteger(l.qty)?l:{...l,qty:0,qtyFrom:''});
+      if(!lines.length)throw new Error('อ่านตารางได้ แต่ไม่มีแถวที่มีจำนวนสั่ง');
+      const top=rows.slice(0,Math.max(t.r,12)).flat().map(c=>String(c??'')).join(' ');
+      const warn=[skipped?`ข้าม ${skipped} แถวที่จำนวนเป็น 0`:'',t.qtyCol<0?`จำนวน = รวม ${t.sumCols.length} คอลัมน์สาขา`:''].filter(Boolean).join(' · ');
+      return{po:guessPo(file.name,top),customer:guessCustomer(file.name,top),due:'ยังไม่ระบุ',lines,method:`อ่านจาก Excel (ชีต ${pick.name})`,warn};
+    }
+
+    /* ---------- PDF ----------
+     * Text PDFs: rebuild each printed row from the text positions so a row's description, qty and prices stay on one line.
+     * Scanned PDFs (no text layer): render the pages and OCR them like a photo. */
+    async function parsePdf(file){
+      setOcrStatus('กำลังเปิด PDF…');
+      const lib=await loadPdfjs();
+      const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
       let text='';
-      for(let i=1;i<=Math.min(pdf.numPages,6);i++){
+      for(let i=1;i<=Math.min(pdf.numPages,8);i++){
         const page=await pdf.getPage(i);
-        const content=await page.getTextContent();
-        text+='\n'+content.items.map(it=>it.str).join(' ');
+        const items=(await page.getTextContent()).items.filter(it=>String(it.str||'').trim());
+        const lines=[];
+        for(const it of items.sort((a,b)=>b.transform[5]-a.transform[5]||a.transform[4]-b.transform[4])){
+          const y=it.transform[5],l=lines.find(x=>Math.abs(x.y-y)<3);
+          if(l)l.items.push(it);else lines.push({y,items:[it]});
+        }
+        text+=lines.map(l=>l.items.sort((a,b)=>a.transform[4]-b.transform[4]).map(it=>it.str).join(' ')).join('\n')+'\n';
       }
       text=text.replace(/[ \t]+/g,' ').trim();
-      if(text.length<20)throw new Error('PDF เป็นภาพสแกน — จะใช้ OCR ภาพแทน');
-      let lines=window.PoMatch.parseTextLines(text);
-      if(!lines.length){
-        const skuHits=[...text.matchAll(/\b([A-Z0-9][A-Z0-9._\-\/]{3,})\b/g)].map(m=>m[1]).filter((v,i,a)=>a.indexOf(v)===i).slice(0,20);
-        lines=skuHits.map(sku=>({sku,name:sku,qty:1,conf:0.55}));
+      if(text.replace(/\s/g,'').length>=40){
+        const lines=window.PoMatch.parseTextLines(text);
+        if(lines.length)return resultFromText(file.name,text,lines,'อ่านข้อความจาก PDF');
       }
-      if(!lines.length)throw new Error('อ่าน PDF แล้วไม่พบรายการสินค้า');
-      return{po:guessPo(file.name+' '+text),customer:guessCustomer(file.name+' '+text),due:'ยังไม่ระบุ',lines,method:'อ่านข้อความจาก PDF'};
+      // scanned: OCR each page
+      const n=Math.min(pdf.numPages,4);
+      let ocr='';
+      for(let i=1;i<=n;i++){
+        setOcrStatus(`PDF เป็นภาพสแกน — กำลังแปลงหน้า ${i}/${n}…`);
+        const page=await pdf.getPage(i),vp=page.getViewport({scale:2.2});
+        const canvas=document.createElement('canvas');canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
+        await page.render({canvasContext:canvas.getContext('2d',{alpha:false}),viewport:vp}).promise;
+        const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'));
+        ocr+='\n'+await ocrText(blob,`หน้า ${i}/${n}`);
+      }
+      return ocrResult(file.name,ocr,'OCR จาก PDF สแกน');
     }
 
     async function preprocessImageForOcr(file){
@@ -415,7 +511,8 @@
     }
 
     async function runTesseract(blob,lang,label){
-      const result=await window.Tesseract.recognize(blob,lang,{
+      await loadScript('/tools/shared/ocr/tesseract.min.js');
+      const result=await window.Tesseract.recognize(blob,lang,{...OCR_OPTS,
         logger:m=>{
           if(m.status==='recognizing text'&&m.progress!=null)setOcrStatus(`${label} ${Math.round(m.progress*100)}%`);
         }
@@ -423,49 +520,56 @@
       return result?.data?.text||'';
     }
 
-    async function parseImageOcr(file){
-      setOcrStatus('กำลังเตรียมภาพใบจัดของ…');
-      await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-      const prep=await preprocessImageForOcr(file);
-      // English-first: product codes + model names on JIB PRs are Latin digits/letters
-      setOcrStatus('กำลัง OCR รหัสสินค้า (eng)…');
-      let textEng=await runTesseract(prep,'eng','OCR รหัสสินค้า');
-      let lines=window.PoMatch.parseTextLines(textEng);
-      let text=textEng;
-      if(lines.length<2){
-        setOcrStatus('กำลัง OCR ภาษาไทย+อังกฤษ…');
-        const textTh=await runTesseract(prep,'tha+eng','OCR ไทย+อังกฤษ');
-        text=textEng+'\n'+textTh;
-        const more=window.PoMatch.parseTextLines(text);
-        if(more.length>lines.length)lines=more;
-      }
+    // English first (codes and model names are Latin); add Thai only when English finds fewer than 2 rows.
+    async function ocrText(blob,label){
+      setOcrStatus(`กำลังเตรียมภาพ ${label}…`);
+      const prep=await preprocessImageForOcr(blob);
+      const eng=await runTesseract(prep,'eng',`OCR ${label}`);
+      if(window.PoMatch.parseTextLines(eng).length>=2)return eng;
+      const th=await runTesseract(prep,'tha+eng',`OCR ไทย+อังกฤษ ${label}`);
+      return eng+'\n'+th;
+    }
+
+    function resultFromText(fileName,text,lines,method){
       const meta=window.PoMatch.extractMeta(text);
-      lines=lines.filter(l=>!window.PoMatch.isJunkName(l.name)||/^10\d{8}$/.test(l.sku));
-      if(!lines.length){
-        throw new Error('OCR อ่านภาพแล้วแต่ยังแยกแถวสินค้าไม่ได้ — กด “+ เพิ่มรายการ” แล้วค้น SKU เอง หรืออัปไฟล์ Excel/PDF');
-      }
-      return{
-        po:meta.po||guessPo(file.name+' '+text),
-        customer:meta.customer||guessCustomer(file.name+' '+text),
-        due:meta.due||'ยังไม่ระบุ',
-        lines,
-        method:'OCR จากภาพใบจัดของ',
-        rawText:text,
-      };
+      return{po:meta.po||guessPo(fileName,text),customer:meta.customer||guessCustomer(fileName,text),due:meta.due||'ยังไม่ระบุ',lines,method,rawText:text};
+    }
+    function ocrResult(fileName,text,method){
+      const lines=window.PoMatch.parseTextLines(text).filter(l=>!window.PoMatch.isJunkName(l.name)||/^10\d{8}$/.test(l.sku));
+      if(!lines.length)throw new Error('OCR อ่านแล้วแต่ยังแยกแถวสินค้าไม่ได้ — กด “+ เพิ่มรายการ” แล้วค้น SKU เอง หรืออัปไฟล์ Excel/PDF');
+      return resultFromText(fileName,text,lines,method);
+    }
+
+    async function parseImageOcr(file){
+      return ocrResult(file.name,await ocrText(file,'ภาพ'),'OCR จากภาพใบจัดของ');
     }
 
     async function extractFromFile(file){
       const name=file.name||'';
-      if(/\.(xlsx|xls)$/i.test(name))return parseExcel(file);
-      if(/\.pdf$/i.test(name)){
-        try{return await parsePdfText(file)}
-        catch(err){
-          // scanned PDF: rasterize first page via canvas if possible, else rethrow
-          throw err;
-        }
+      if(/\.(xlsx|xls|csv)$/i.test(name))return parseExcel(file);
+      if(/\.pdf$/i.test(name))return parsePdf(file);
+      if(/\.(jpe?g|png|webp)$/i.test(name)||/^image\//.test(file.type||''))return parseImageOcr(file);
+      throw new Error('ชนิดไฟล์ยังไม่รองรับ (ใช้ Excel, PDF หรือรูปภาพ)');
+    }
+
+    // Every file is read (a 3-page PR photographed as 3 pictures = one PO); the lines of all files are put together.
+    async function extractFromFiles(list){
+      const results=[],errors=[];
+      for(const [i,f] of list.entries()){
+        try{if(list.length>1)setOcrStatus(`กำลังอ่านไฟล์ ${i+1}/${list.length}: ${f.name}`);results.push(await extractFromFile(f))}
+        catch(err){errors.push(`${f.name}: ${err.message||err}`)}
       }
-      if(/\.(jpe?g|png)$/i.test(name))return parseImageOcr(file);
-      throw new Error('ชนิดไฟล์ยังไม่รองรับ');
+      if(!results.length)throw new Error(errors.join(' · ')||'อ่านไฟล์ไม่สำเร็จ');
+      const pickMeta=(k,empty)=>(results.find(r=>r[k]&&r[k]!==empty)||results[0])[k];
+      return{
+        po:results.map(r=>r.po).find(p=>/\d{4}/.test(p||''))||results[0].po,
+        customer:pickMeta('customer','ลูกค้าทั่วไป'),
+        due:pickMeta('due','ยังไม่ระบุ'),
+        lines:results.flatMap(r=>r.lines),
+        method:[...new Set(results.map(r=>r.method))].join(' + '),
+        rawText:results.map(r=>r.rawText).filter(Boolean).join('\n'),
+        warn:[...results.map(r=>r.warn).filter(Boolean),...errors.map(e=>'อ่านไม่ได้ '+e)].join(' · '),
+      };
     }
 
     async function startOcrReview(files){
@@ -489,7 +593,7 @@
         const first=list[0];
         if(/\.(jpe?g|png)$/i.test(first.name)){preview.src=URL.createObjectURL(first);preview.hidden=false}
         const index=await loadCatalogIndex();
-        const result=await extractFromFile(first);
+        const result=await extractFromFiles(list);
         const matched=window.PoMatch.enrichLines(index,result.lines);
         pendingOcr={...result,lines:matched,fileName:first.name,fileCount:list.length};
         document.getElementById('ocrPo').value=result.po;
@@ -510,7 +614,7 @@
           summary+=inText?` · ✓ รวม ${sumQty} ชิ้น ตรงกับยอดในใบ`:` · รวม ${sumQty} ชิ้น — เทียบกับยอดรวมในใบอีกครั้ง`;
         }
         if(miss||amb||noQty)setOcrStatus(summary+(result.warn?` — ${result.warn}`:''),'warn');
-        else setOcrStatus(summary);
+        else setOcrStatus(summary+(result.warn?` · ${result.warn}`:''));
       }catch(err){
         setOcrStatus(err.message||'อ่านไฟล์ไม่สำเร็จ','err');
         // Still allow manual entry
