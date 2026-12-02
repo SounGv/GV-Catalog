@@ -429,8 +429,12 @@ function fitCard(card) {
     compEl.style.whiteSpace = 'nowrap';
     compEl.style.wordBreak  = 'normal';
     compEl.style.lineHeight = 'normal';
-    const sz = canvasFitPt(text, avail, 30, 9, '900', FONT);
+    /* Short names (Advice, แอดไวซ์, ชื่อย่อ) grow to fill the row: start from the largest size the row height
+       allows (px → pt ×0.75, ÷1.35 leaves room for Thai tone marks), then shrink to the width. */
+    const maxPt = Math.max(30, Math.floor(compWrap.clientHeight * 0.75 / 1.35));
+    let sz = canvasFitPt(text, avail, maxPt, 9, '900', FONT);
     compEl.style.fontSize = sz + 'pt';
+    while (sz > 9 && compEl.scrollHeight > compWrap.clientHeight) { sz -= 0.5; compEl.style.fontSize = sz + 'pt'; }
 
     /* Some names still don't fit on one line even at the floor size —
        wrap to two lines instead of letting the rest get clipped. */

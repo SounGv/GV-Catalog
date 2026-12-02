@@ -286,7 +286,9 @@ function fitCard(card) {
   if (cw && ce) {
     const avail = cw.clientWidth - 38, text = ce.textContent;
     ce.style.whiteSpace = 'nowrap'; ce.style.lineHeight = 'normal';
-    const sz = canvasFitPt(text, avail, 30, 9, '900', FONT); ce.style.fontSize = sz + 'pt';
+    // short names grow to fill the row (largest size the row height allows, room for Thai tone marks), long ones shrink
+    let sz = canvasFitPt(text, avail, Math.max(30, Math.floor(cw.clientHeight * 0.75 / 1.35)), 9, '900', FONT); ce.style.fontSize = sz + 'pt';
+    while (sz > 9 && ce.scrollHeight > cw.clientHeight) { sz -= 0.5; ce.style.fontSize = sz + 'pt'; }
     _ctx.font = `900 ${sz}pt ${FONT}`;
     if (_ctx.measureText(text).width > avail) {
       ce.style.whiteSpace = 'normal'; ce.style.wordBreak = 'break-word'; ce.style.lineHeight = '1.2';
