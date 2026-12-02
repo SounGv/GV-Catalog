@@ -207,7 +207,7 @@
     <button><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>ค้นหา</button>
   </nav>
   <div class="toast" id="toast" role="status"></div>
-  <script src="/tools/po-trace/po-match.js?v=4"></script>
+  <script src="/tools/po-trace/po-match.js?v=5"></script>
   <script>
     const toast=document.getElementById('toast');
     function showToast(message){toast.textContent=message;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2400)}
@@ -302,7 +302,7 @@
           <input data-f="skuManual" placeholder="SKU ระบบเรา" value="${escAttr(row.sku||'')}" style="margin-top:6px;${showManual?'':'display:none'}" />
         </td>
         <td><input data-f="name" value="${escAttr(row.name||'')}" /></td>
-        <td class="num"><input data-f="qty" type="number" min="1" value="${row.qty||1}" /></td>
+        <td class="num"><input data-f="qty" type="number" min="1" value="${row.qty>0?row.qty:''}" placeholder="กรอก" ${row.qty>0?'':'style="border-color:#c62828"'} />${row.qtyFrom==='price'?'<div class="ocr-cust">คิดจากราคารวม</div>':''}</td>
         <td>${matchBadge(row)}</td>
         <td><button type="button" class="ocr-del" data-del-line aria-label="ลบรายการ">ลบ</button></td>
       </tr>`;
@@ -500,8 +500,16 @@
         const ok=matched.filter(r=>r.sku&&['exact','barcode','model','fuzzy'].includes(String(r.matchStatus).toLowerCase())).length;
         const miss=matched.filter(r=>!r.sku||String(r.matchStatus).toLowerCase()==='none').length;
         const amb=matched.filter(r=>String(r.matchStatus).toLowerCase()==='ambiguous').length;
-        const summary=`${result.method} · ${matched.length} รายการ · จับคู่ได้ ${ok} · ต้องเลือก ${amb} · ไม่พบ ${miss}`;
-        if(miss||amb)setOcrStatus(summary+(result.warn?` — ${result.warn}`:''),'warn');
+        let summary=`${result.method} · ${matched.length} รายการ · จับคู่ได้ ${ok} · ต้องเลือก ${amb} · ไม่พบ ${miss}`;
+        const noQty=matched.filter(r=>!(r.qty>0)).length;
+        if(noQty)summary+=` · อ่านจำนวนไม่ได้ ${noQty} รายการ (กรอกเอง)`;
+        // cross-check: the form's "จำนวนสั่งรวม" should equal the sum of the rows
+        const sumQty=matched.reduce((s,r)=>s+(Number(r.qty)||0),0);
+        if(result.rawText&&sumQty>0&&!noQty){
+          const inText=new RegExp(`(^|\\D)${sumQty}(\\D|$)`).test(result.rawText);
+          summary+=inText?` · ✓ รวม ${sumQty} ชิ้น ตรงกับยอดในใบ`:` · รวม ${sumQty} ชิ้น — เทียบกับยอดรวมในใบอีกครั้ง`;
+        }
+        if(miss||amb||noQty)setOcrStatus(summary+(result.warn?` — ${result.warn}`:''),'warn');
         else setOcrStatus(summary);
       }catch(err){
         setOcrStatus(err.message||'อ่านไฟล์ไม่สำเร็จ','err');
@@ -555,7 +563,7 @@
       if(!data.po){document.getElementById('ocrPo').focus();showToast('กรอกเลข PO ก่อนยืนยัน');return}
       if(!data.lines.length||data.lines.every(r=>!r.sku||!(r.qty>0))){showToast('ต้องมีอย่างน้อย 1 รายการที่มี SKU ระบบเรา และจำนวน');return}
       const missing=data.lines.filter(r=>!(r.qty>0)||!r.sku);
-      if(missing.length){showToast(`ยังมี ${missing.length} รายการที่ยังไม่เลือก SKU ระบบเรา`);return}
+      if(missing.length){showToast(`ยังมี ${missing.length} รายการที่ยังไม่เลือก SKU ระบบเรา หรือยังไม่กรอกจำนวน`);return}
       void createPickJob(data);
     });
 

@@ -105,6 +105,7 @@
   function words(text) {
     return norm(text)
       .replace(/\b([A-Z]{1,4})-(\d{2,4})\b/g, "$1$2") // GS-203 → GS203, CM-400 → CM400
+      .replace(/\b(FANTECH|UGREEN|HACIPUPU)(?=[A-Z]{1,4}\d)/g, "$1 ") // OCR glues brand to model: FANTECHMK921
       .split(/[^0-9A-Z]+/)
       .filter(Boolean)
       .map((w) => OCR_FIX[w] || w);
@@ -246,7 +247,7 @@
     // A guessed model is never auto-confirmed: staff check it.
     let ocrGuess = "";
     if (!cands.size) {
-      const LOOK = { 3: "8", 8: "3B", B: "8", 0: "OD", O: "0", D: "0", 1: "IL", I: "1", L: "1", 5: "S", S: "5", 6: "G", G: "6", 2: "Z", Z: "2" };
+      const LOOK = { 3: "8", 8: "3B", B: "8", 0: "OD", O: "0", D: "0", 1: "IL", I: "1", L: "1", 5: "S", S: "59", 9: "S", 6: "G", G: "6", 2: "Z", Z: "2" };
       for (const w of ws) {
         if (!/[A-Z]/.test(w) || !/\d/.test(w) || UNIT.test(w) || w.length < 3 || w.length > 14) continue;
         const found = new Set();
@@ -399,9 +400,16 @@
     const po =
       (t.match(/\b(PR\d{8,})\b/i) || t.match(/\b(PO[-_]?\d{5,})\b/i) || t.match(/\b(QS\d{8,})\b/i) || [])[1] ||
       "";
-    const date =
+    let date =
       (t.match(/\b(20\d{2}[-/.]\d{1,2}[-/.]\d{1,2})\b/) || t.match(/\b(\d{1,2}[-/.]\d{1,2}[-/.]20\d{2})\b/) || [])[1] ||
       "";
+    // OCR misreads the year (2026 → 2006). A year far from today takes the PR number's year (PR2026…) or this year.
+    const ym = date.match(/20\d{2}/);
+    const now = new Date().getFullYear();
+    if (ym && Math.abs(Number(ym[0]) - now) > 1) {
+      const prYear = (po.match(/^PR(20\d{2})/i) || [])[1];
+      date = date.replace(ym[0], prYear && Math.abs(Number(prYear) - now) <= 1 ? prYear : String(now));
+    }
     let customer = "";
     if (/j\.?i\.?b|เจ\.?\s*ไอ\.?\s*บี|jib\s*computer/i.test(t)) customer = "JIB";
     else if (/jaymart/i.test(t)) customer = "Jaymart";
@@ -492,8 +500,96 @@
     return lines;
   }
 
+  /* ---------- priced table rows (JIB PR photos) ----------
+   * Staff mark the qty column with a green highlighter, so OCR often cannot read the qty itself
+   * ("96" comes out as "oe"). Each row still carries unit price and line total, so
+   * qty = total ÷ unit price (before VAT ×1.07, or after VAT); a result that is not a whole number is rejected. */
+  const OCR_DIGIT = { L: "1", I: "1", l: "1", "|": "1", S: "5", O: "0", o: "0" };
+
+  /** "1,265.00" "1.265.00" "119.112.40" "135355" "L3S3SS" → number (prices always carry 2 decimals). */
+  function ocrMoney(tok) {
+    const s = String(tok || "").replace(/[LIl|SOo]/g, (c) => OCR_DIGIT[c]);
+    if (!/^\d[\d.,]*\d$/.test(s)) return null;
+    const digits = s.replace(/[.,]/g, "");
+    if (digits.length < 3 || digits.length > 10) return null;
+    const m = s.match(/[.,](\d{2})$/);
+    if (m) return Number(s.slice(0, -3).replace(/[.,]/g, "") + "." + m[1]);
+    if (/[.,]/.test(s)) return Number(digits); // 1,265 → 1265
+    if (digits.length >= 5) return Number(digits) / 100; // separators lost: 135355 → 1353.55
+    return null;
+  }
+
+  function wholeQty(total, unit) {
+    if (!(total > 0) || !(unit > 0)) return 0;
+    // qty × price must land on the total within ~1 baht (OCR may flip one decimal digit) — not a percentage,
+    // which would let 129,940 ÷ 1,265 = 102.7 pass as 103.
+    let best = 0;
+    let bestErr = Infinity;
+    for (const u of [unit, Math.round(unit * 107) / 100]) {
+      const r = Math.round(total / u);
+      const err = Math.abs(total - r * u);
+      if (r >= 1 && r <= 5000 && err <= 1 + r * 0.005 && err < bestErr) {
+        best = r;
+        bestErr = err;
+      }
+    }
+    return best;
+  }
+
+  function parsePricedRows(text) {
+    const rows = [];
+    const raw = String(text || "").replace(/\r/g, "\n").split("\n");
+    for (let li = 0; li < raw.length; li++) {
+      const line = raw[li].replace(/\s+/g, " ").trim();
+      if (line.length < 12 || line.length > 220) continue;
+      const toks = line.split(" ");
+      // money columns at the end of the row (unit ex VAT, unit inc VAT, line total)
+      const money = [];
+      let end = toks.length;
+      while (end > 0 && money.length < 4) {
+        const v = ocrMoney(toks[end - 1]);
+        if (v == null) break;
+        money.unshift(v);
+        end--;
+      }
+      if (money.length < 2) continue;
+      let head = toks.slice(0, end);
+      let readQty = 0;
+      const dropNoise = () => {
+        while (head.length && !/[A-Za-z0-9]{2,}|^\d$/.test(head[head.length - 1])) head.pop(); // highlighter noise: "&™ )", "«&"
+      };
+      dropNoise();
+      // the token right before the prices is the qty when OCR could read it
+      if (head.length && /^\d{1,4}$/.test(head[head.length - 1])) readQty = Number(head.pop());
+      dropNoise();
+      if (/^(oe|lo|o|e|a|ee)$/i.test(head[head.length - 1] || "")) head.pop(); // highlighted qty read as letters
+      // leading row number: "1", "I", "2"
+      if (head.length && /^[0-9Il|]{1,2}[.)]?$/.test(head[0])) head = head.slice(1);
+      const desc = head.join(" ").trim();
+      if (desc.length > 140 || (desc.match(/[A-Za-z]{3,}/g) || []).length < 2) continue;
+      if (JUNK_LINE.test(desc)) continue;
+      const total = money[money.length - 1];
+      let qty = 0;
+      for (const u of money.slice(0, -1)) {
+        qty = wholeQty(total, u);
+        if (qty) break;
+      }
+      let qtyFrom = qty ? "price" : "";
+      if (readQty && (!qty || qty === readQty)) {
+        qty = readQty;
+        qtyFrom = "read";
+      }
+      // customer code: a 9–12 digit number on this row or alone on the line just above
+      const code = (line.match(/\b(\d{9,12})\b/) || (raw[li - 1] || "").trim().match(/^(\d{9,12})$/) || [])[1] || "";
+      rows.push({ sku: code, name: desc, qty, qtyFrom, conf: qty ? 0.85 : 0.5 });
+    }
+    return rows;
+  }
+
   /** Turn OCR / plain text into rough packing-list lines. */
   function parseTextLines(text) {
+    const priced = parsePricedRows(text);
+    if (priced.length) return priced.slice(0, 200);
     const fromCodes = parseCodeBlocks(text);
     if (fromCodes.length >= 1) {
       // If we found real product-looking rows, prefer them
@@ -576,7 +672,9 @@
       return {
         customerSku: line.sku || "",
         customerName: line.name || line.sku || "",
-        qty: Number(line.qty) > 0 ? Number(line.qty) : 1,
+        // a priced row whose qty could not be read stays empty so staff must type it (never a silent 1)
+        qty: Number(line.qty) > 0 ? Number(line.qty) : "qtyFrom" in line ? 0 : 1,
+        qtyFrom: line.qtyFrom || "",
         sku: hit.sku || "",
         name: hit.name || line.name || line.sku || "",
         conf: hit.conf || line.conf || 0.5,
