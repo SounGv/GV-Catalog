@@ -61,7 +61,51 @@
   if(!catalogLoading)catalogLoading=fetch('/api/catalog/barcodes',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{catalogNames=new Map(d.rows.map(r=>[String(r.sku).trim().toUpperCase(),String(r.name||'')]))}).catch(()=>{catalogNames=new Map()});
   return catalogLoading;
  }
+ // Short name for the sticker: product type + series + 1-2 key specs + colour / edition
+ // ("UGREEN NAS DXP2800GT...16051B Network Attached Storage Diskless 10GbE+2*USB2.0+...(AMD RS2514, EU)" -> "NAS DXP2800GT Diskless 10GbE").
+ const SN_COLOURS=/^(black|white|gr[ae]y|space gray|silver|silver-brown|blue|dark blue|green|pink|purple|red|yellow|beige|brown|gold|orange|navy|light gr[ae]y|deep gray|midnight|starlight)$/i;
+ const SN_EDITIONS=['HACIPUPU','Honkai Star Rail','ZORO','GEAR5','One Piece','Naruto','MHA','POP MART'];
+ const SN_SKU_COLOUR={BLK:'Black',BK:'Black',WHT:'White',WH:'White',GRY:'Gray',PNK:'Pink',PUR:'Purple',BLU:'Blue',GRN:'Green',RED:'Red'};
+ const SN_NOISE=/\b(CCC|EU|TH Plug|Thai plug|Fast Charging|Fast Charger|Ultra thin|Silent Click|Built-in Cable|Build-in Cable|Digital Display|Data Cable|features|global positioning|non-rechargeable|rechargeable|1-year battery life|Apple Find My|Google certified|Bundle|over-ear|noise-canceling|Bluetooth|Multi-Color Series|Colorful Series|Prism Series|Liquid Silicone|Modular|Hotswap|Knob|single mode|N-W|High-End)\b/ig;
+ const reEsc=v=>String(v).replace(/[-/\\^$*+?.()|[\]{}]/g,'\\$&');
+ function shortName(name,sku){
+  const full=String(name||'').replace(/^[^|]*\|\s*/,'').replace(/\s+/g,' ').trim();
+  let s=full,colour='';
+  const par=[...s.matchAll(/\(([^()]*)\)/g)].map(m=>m[1]);
+  for(let i=par.length-1;i>=0&&!colour;i--){const c=par[i].split(/[,/]/).map(x=>x.trim()).find(x=>SN_COLOURS.test(x));if(c)colour=c.replace(/\b\w/g,ch=>ch.toUpperCase())}
+  if(!colour){const m=s.match(/[- ](Black|White|Gr[ae]y|Pink|Purple|Blue|Green|Red|Bla|Bl)\s*[!)]*\s*$/i);if(m)colour=({bla:'Black',bl:'Black'})[m[1].toLowerCase()]||m[1][0].toUpperCase()+m[1].slice(1).toLowerCase()}
+  if(!colour&&!/switch/i.test(s)){const m=String(sku||'').match(/-(BLK|BK|WHT|WH|GRY|PNK|PUR|BLU|GRN|RED)$/i);if(m)colour=SN_SKU_COLOUR[m[1].toUpperCase()]} // keyboards: WH/BK there is the switch colour
+  const op=s.match(/\bONE PIECE\s+-?\s*([A-Z0-9]+)\b/i);
+  const edition=op?'ONE PIECE '+op[1].toUpperCase():(SN_EDITIONS.find(e=>new RegExp('\\b'+e+'\\b','i').test(s))||'');
+  if(op)s=s.replace(op[0],' ');
+  s=s.replace(/^\[[^\]]*\]\s*/,'').replace(/^.*?\b(ugreen|fantech|orsen|eloop|powersync)\b\s*(?:#|\.{2,})?\s*/i,'').replace(/^[A-Z0-9-]+#\s*/i,'');
+  const isNas=/\bNAS\b|Network Attached Storage/i.test(s);
+  s=s.replace(/^NAS\s+/i,'');
+  const CODE=/^([A-Za-z]{1,4}\d{2,4}[A-Za-z0-9]*(?: Pro| Plus| 64G)?)\s*(?:\.{2,}|#)\s*/;
+  const code=(s.match(CODE)||[])[1]||'';
+  s=s.replace(CODE,'');
+  if(sku)s=s.replace(new RegExp('(?:\\.{2,}|#)?\\s*\\b'+reEsc(sku)+'\\b\\s*','i'),' ');
+  s=s.replace(/^\s*\d{4,6}[A-Z]{0,3}(-ONL)?\b/,' ');
+  if(isNas){const lan=(s.match(/\b(10GbE|2\.5GbE)\b/i)||[])[1]||'';return('NAS '+code+(/diskless/i.test(s)?' Diskless':'')+(lan?' '+lan:'')).trim()}
+  s=s.replace(/\(([^()]*\sto\s[^()]*)\)/ig,' $1 ').replace(/\([^()]*\)/g,' ');   // keep "(Type-C to Lightning)"
+  s=s.replace(/\bwith\b.*$/i,' ').replace(/\bfor IOS.*$/i,' ');
+  s=s.replace(/\S*\*\S*/g,' ').replace(/(?:\s*\+\s*[^+\s]+){2,}/g,' ');           // port lists: 2*USB+HDMI+...
+  s=s.replace(/\[[^\]]*\]/g,' ').replace(/\bPOP MART\b/ig,' ').replace(SN_NOISE,' ').replace(/!+|#/g,' ').replace(/-(BLACK|WHITE|GR[AE]Y|PINK|BLUE|Bla?|B)\s*$/i,' ');
+  s=s.replace(/-(BLACK|WHITE|GR[AE]Y|PINK|BLUE)\b/ig,' ').replace(/[฀-๿]+/g,' ').replace(/\s+/g,' ').trim();
+  let out='';
+  for(const w of s.split(' ').filter(Boolean)){if((out+' '+w).trim().length>36)break;out=(out+' '+w).trim()}
+  out=out.replace(/(\s+(to|with|and|for|Dual|Device|USB|\+|-))+$/i,'').replace(/-+$/,'');
+  if(edition&&!new RegExp(reEsc(edition),'i').test(out))out+=' '+edition;
+  if(colour&&!new RegExp('\\b'+reEsc(colour)+'\\b','i').test(out))out+=' ('+colour+')';
+  out=out.replace(/\s+/g,' ').trim();
+  return out.replace(/\(.*\)/,'').trim().length<4?'':out; // name is just a code: let the caller keep the full text
+ }
  function catalogDetail(model){
+  if(!catalogNames||!model)return'';
+  const raw=catalogNames.get(String(model).trim().toUpperCase())||'';
+  return (raw&&shortName(raw,model))||catalogFull(model);
+ }
+ function catalogFull(model){
   if(!catalogNames||!model)return'';
   let n=catalogNames.get(String(model).trim().toUpperCase())||'';if(!n)return'';
   n=n.replace(/^[^|]*\|\s*/,'').replace(/^\[[^\]]*\]\s*/,'').replace(/\S*[\u00c0-\u00ff]\S*/g,' ').replace(/\s+/g,' ').trim();
@@ -404,5 +448,5 @@
   });
   return{locked:()=>locked,setLocked:b=>{b=!!b;if(b===locked)return;if(!locked&&perSize)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}locked=b;write(KEY+'locked',b?'1':'0');sizeVals();save()},printer:()=>prn,setPrinter:p=>{p=PRNS.includes(p)?p:'birch';if(p===prn)return;if(perSize&&!locked)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}prn=p;write(KEY+'printer',p);sizeVals();save()},update,reset:()=>kept.clear(),paper:()=>{const q=profile();return{w:q.pageW,h:q.rowPitch}}}; // the page one printed row uses, in mm
  }
- window.GVProductStickers={mount,ready:()=>loadCatalogNames()};
+ window.GVProductStickers={mount,ready:()=>loadCatalogNames(),shortName,fullName:model=>catalogFull(model)};
 })();

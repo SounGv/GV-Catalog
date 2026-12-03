@@ -75,7 +75,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-header img{height:34px;width:auto}.app-header h1{margin:0;font-size:1.25rem}.app-header span{font-size:.9rem}
 .paper{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:.85rem;font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lockbar{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#f1f4f6;font-size:.85rem;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.lockbar button{min-height:36px;border:1px solid #cfd8de;border-radius:8px;background:#fff;padding:0 12px;font:inherit;font-weight:700;cursor:pointer}.paper small{font-weight:400;color:var(--muted)}.paper .pset{flex-basis:100%;font-weight:400;color:var(--ink)}.paper .pset b{font-weight:700}
 </style>
-<script defer src="../shared/JsBarcode.code128.min.js"></script><script defer src="../shared/agent-print.js"></script><script defer src="../shared/product-stickers.js"></script>
+<script defer src="../shared/JsBarcode.code128.min.js"></script><script defer src="../shared/agent-print.js"></script><script defer src="../shared/product-stickers.js?v=sn1"></script>
 <link rel="stylesheet" href="../shared/gv-header.css"></head>
 <body>
 <a class="back" href="/">&lsaquo; กลับหน้าหลัก</a>
@@ -102,7 +102,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   <div class="fhead"><span class="sku" id="fSku"></span><span class="badge">✓ พบใน Catalog</span><span class="badge" id="fType"></span></div>
   <div class="bc" id="fInfo"></div>
   <label class="fld">เลขบาร์โค้ด (แก้ได้)<input id="codeInput" class="mono" autocomplete="off" inputmode="text" aria-label="เลขบาร์โค้ดที่จะพิมพ์"></label><p class="note" id="codeNote"></p><button type="button" class="link" id="codeReset" hidden>ใช้เลขบาร์โค้ดจาก Catalog</button>
-  <label class="fld">ชื่อใต้บาร์โค้ด (แก้ได้)<input id="nameInput" autocomplete="off"></label>
+  <label class="fld">ชื่อใต้บาร์โค้ด (แก้ได้)<input id="nameInput" autocomplete="off"></label><button type="button" class="link" id="nameToggle">ใช้ชื่อเต็ม</button>
  </section>
  <section class="card" id="printCard" hidden><div class="steps"><b>3</b> เลือกขนาดและจำนวน</div>
   <label class="fld">เครื่องพิมพ์ที่ใช้<select id="printer"><option value="birch">Birch DP-4432B</option><option value="tsc">TSC TE210</option><option value="xprinter">Xprinter XP-H500E</option></select></label>
@@ -211,6 +211,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   $('fInfo').textContent=`${b.code?(b.fromShop?'บาร์โค้ดตามที่ร้านใช้':'บาร์โค้ดจาก Catalog'):'รุ่นนี้ยังไม่มีบาร์โค้ดใน Catalog · พิมพ์เลขบาร์โค้ดเองด้านล่างได้'}${mc?' · รหัสรุ่น '+mc:''}`;
   const has=!!b.code;$('printCard').hidden=!has;$('goBox').hidden=!has;
   if(has){pushToEngine(false);const t=eng('tbody [data-f=text]');$('nameInput').value=t?t.value:''}else{engine.update([]);$('nameInput').value=descOf(current.name)}
+  nameToggleLabel();
   codeNote();
   refresh();
  }
@@ -267,7 +268,12 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
  $('pick').addEventListener('click',e=>{const b=e.target.closest('[data-sku]');if(b){msg('');$('pick').innerHTML='';show(catalog.get(norm(b.dataset.sku)))}});
  $('codeInput').addEventListener('input',()=>{codeOverride=$('codeInput').value.trim();if(!current)return;const has=!!(codeOverride||barcodeOf(current).code);const wasHidden=$('printCard').hidden;$('printCard').hidden=!has;$('goBox').hidden=!has;pushToEngine(true);if(has&&wasHidden){const t=eng('tbody [data-f=text]');if(t&&!$('nameInput').value)$('nameInput').value=t.value}codeNote();refresh()});
  $('codeReset').addEventListener('click',()=>{codeOverride='';$('codeInput').value=barcodeOf(current).code;pushToEngine(true);codeNote();refresh()});
- $('nameInput').addEventListener('input',()=>{pushToEngine(true);refresh()});
+ $('nameInput').addEventListener('input',()=>{pushToEngine(true);refresh();nameToggleLabel()});
+ const nameShort=()=>{const P=window.GVProductStickers;return(P&&P.shortName&&P.shortName(current.name,current.sku))||descOf(current.name)};
+ const nameFull=()=>{const P=window.GVProductStickers;return(P&&P.fullName&&P.fullName(current.sku))||descOf(current.name)};
+ function nameToggleLabel(){if(!current)return;$('nameToggle').textContent=$('nameInput').value.trim()===nameFull().trim()?'ใช้ชื่อย่อ':'ใช้ชื่อเต็ม'}
+ $('nameToggle').addEventListener('click',()=>{if(!current)return;const toFull=$('nameToggle').textContent==='ใช้ชื่อเต็ม';$('nameInput').value=toFull?nameFull():nameShort();pushToEngine(true);refresh();nameToggleLabel()});
+
  $('qty').addEventListener('input',()=>{pushToEngine(true);refresh()});
  $('qMinus').addEventListener('click',()=>{$('qty').value=Math.max(1,qtyNow()-1);pushToEngine(true);refresh()});
  $('qPlus').addEventListener('click',()=>{$('qty').value=Math.min(20000,qtyNow()+1);pushToEngine(true);refresh()});
