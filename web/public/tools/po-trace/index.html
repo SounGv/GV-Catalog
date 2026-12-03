@@ -83,7 +83,7 @@
       </header>
 
       <main>
-        <div class="title-row"><div><div class="eyebrow">คลังสินค้า STOCK_5</div><h1 id="pageTitle">รายการ PO และงานหยิบ</h1></div><div><span class="example">● งานจริงจากระบบ · สต็อกซิงค์จริง</span><div class="as-of" id="stockAsOf">กำลังดึงเวลาซิงค์สต็อก…</div></div></div>
+        <div class="title-row"><div><div class="eyebrow">คลังสินค้า STOCK_5</div><h1 id="pageTitle">หยิบของก่อน (ไม่ผ่าน Wave)</h1></div><div><span class="example">● งานจริงจากระบบ · สต็อกซิงค์จริง</span><div class="as-of" id="stockAsOf">กำลังดึงเวลาซิงค์สต็อก…</div></div></div>
 
         <section class="card workflow" aria-label="ตัวกรองสถานะ PO" data-panel="inbox">
           <div class="status-tabs">
@@ -743,7 +743,7 @@
       applyFilters();
     }));
 
-    const viewTitles={dashboard:'ภาพรวมคลัง',inbox:'รายการ PO และงานหยิบ',pick:'แผนหยิบ',trace:'ค้นหาสินค้า',stage:'จุดพักสินค้า',report:'รายงาน'};
+    const viewTitles={dashboard:'ภาพรวมคลัง',inbox:'หยิบของก่อน (ไม่ผ่าน Wave)',pick:'แผนหยิบ',trace:'ค้นหาสินค้า',stage:'จุดพักสินค้า',report:'รายงาน'};
     function showView(view){
       document.querySelectorAll('[data-panel]').forEach(el=>{el.hidden=el.dataset.panel!==view});
       document.getElementById('pageTitle').textContent=viewTitles[view]||view;
