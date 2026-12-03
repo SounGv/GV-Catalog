@@ -31,6 +31,9 @@ const REPORT_LINKS = [
 
 /** Product barcode sticker printing: its own menu item (not under the PO converters). Static page, opens in a new tab like the other tools. */
 const STICKER_PRINT = { href: "/tools/sticker-print/index.html", label: "พิมพ์สติกเกอร์สินค้า" };
+/** Warehouse map: whole-warehouse positions and stock, used by every team, so its own top-level item. */
+const WAREHOUSE_MAP = { href: "/tools/warehouse-map/index.html", label: "ผังคลังและสต็อก" };
+const TOP_STATIC = [STICKER_PRINT, WAREHOUSE_MAP];
 
 const STATIC_TOOLS = [
   { href: "/tools/jaymart/branch-order-validator.html", label: "แปลงไฟล์ PO Jaymart" },
@@ -39,7 +42,6 @@ const STATIC_TOOLS = [
   { href: "/tools/officemate/GV-OfficeMate-PDF-to-Excel.html", label: "แปลงไฟล์ PO OfficeMate" },
   { href: "/tools/com-7/index.html", label: "ตรวจบาร์โค้ด PO Com7" },
   { href: "/tools/box-label/label_print_edit.html", label: "พิมพ์ใบแปะกล่อง" },
-  { href: "/tools/order-labels/index.html", label: "ใบแปะลังจากออเดอร์ BigSeller" },
   { href: "/tools/carton-note/index.html", label: "ใบแปะลัง · ข้อความ (ส่งที่ / เข้างาน)" },
 ];
 
@@ -64,7 +66,6 @@ const RECEIVING_TOOLS = [
 const WAREHOUSE_TOOLS = [
   { href: "/tools/po-trace/index.html", label: "หยิบของก่อน (ไม่ผ่าน Wave)", external: true },
   { href: "/pack", label: "ยิงสแกนลงลัง", external: false },
-  { href: "/tools/warehouse-map/index.html", label: "ผังคลังและสต็อก (3D)", external: true },
 ];
 
 function Chevron({ open }: { open: boolean }) {
@@ -134,14 +135,17 @@ export function HeaderNav({ pendingReports }: HeaderNavProps) {
             {reportsBadge(item.href)}
           </Link>
         ))}
-        <a
-          href={STICKER_PRINT.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent py-1 text-base text-[#d6e3ec] hover:text-white"
-        >
-          {STICKER_PRINT.label}
-        </a>
+        {TOP_STATIC.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent py-1 text-base text-[#d6e3ec] hover:text-white"
+          >
+            {link.label}
+          </a>
+        ))}
         <div ref={menuRef} className="flex items-center gap-6">
           <div className="relative">
             <button
@@ -282,9 +286,11 @@ export function HeaderNav({ pendingReports }: HeaderNavProps) {
               {reportsBadge(item.href)}
             </Link>
           ))}
-          <a href={STICKER_PRINT.href} target="_blank" rel="noopener noreferrer" onClick={() => setMobileOpen(false)} className="flex items-center justify-between rounded-md px-3 py-2 text-base text-accent">
-            {STICKER_PRINT.label}
-          </a>
+          {TOP_STATIC.map((link) => (
+            <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer" onClick={() => setMobileOpen(false)} className="flex items-center justify-between rounded-md px-3 py-2 text-base text-accent">
+              {link.label}
+            </a>
+          ))}
           <p className="px-3 pt-2 text-sm text-muted">รายงาน</p>
           {REPORT_LINKS.map((link) => (
             <a key={link.href} href={link.href} onClick={() => setMobileOpen(false)} className="flex items-center justify-between rounded-md px-3 py-2 text-base text-accent">
