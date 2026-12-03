@@ -62,7 +62,7 @@ const RECEIVING_TOOLS = [
  * backend ships; pack + warehouse map are already live.
  */
 const WAREHOUSE_TOOLS = [
-  { href: "/tools/po-trace/index.html", label: "ติดตาม PO ออฟไลน์ (ใหม่)", external: true },
+  { href: "/tools/po-trace/index.html", label: "หยิบของก่อน (ไม่ผ่าน Wave)", external: true },
   { href: "/pack", label: "ยิงสแกนลงลัง", external: false },
   { href: "/tools/warehouse-map/index.html", label: "ผังคลังและสต็อก (3D)", external: true },
 ];
