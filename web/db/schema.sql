@@ -399,3 +399,43 @@ CREATE TABLE IF NOT EXISTS pick_events (
   picked_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS pick_events_job_idx ON pick_events (job_id, sku);
+
+-- Packing supplies (box sizes, bubble bags, clear tape, Lazada stickers) synced one way
+-- from the team Google Sheet tab "แผ่น1" (CSV link in env SUPPLY_SHEET_CSV_URL).
+-- The sheet is the master for quantities; sheet_key = table title + code (or name).
+CREATE TABLE IF NOT EXISTS supplies (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sheet_key text NOT NULL UNIQUE,
+  section text NOT NULL,
+  owner text,
+  name text NOT NULL,
+  code text,
+  per_pack integer,
+  packs integer,
+  qty integer NOT NULL DEFAULT 0,
+  min_qty integer,
+  order_date text,
+  arrive_date text,
+  image_url text,
+  sort_order integer NOT NULL DEFAULT 0,
+  in_sheet boolean NOT NULL DEFAULT true,
+  sheet_synced_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS supply_stock_log (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  supply_id uuid NOT NULL REFERENCES supplies (id) ON DELETE CASCADE,
+  qty_before integer NOT NULL,
+  qty_after integer NOT NULL,
+  reason text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS supply_stock_log_supply_idx ON supply_stock_log (supply_id, created_at DESC);
+
+DROP TRIGGER IF EXISTS supplies_set_updated_at ON supplies;
+CREATE TRIGGER supplies_set_updated_at
+  BEFORE UPDATE ON supplies
+  FOR EACH ROW
+  EXECUTE FUNCTION set_updated_at();

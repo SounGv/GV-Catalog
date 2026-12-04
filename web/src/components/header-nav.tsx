@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { href: "/admin/products", label: "จัดการสินค้า" },
   { href: "/admin/photo-station", label: "ถ่ายรูปแพ็กเกจ" },
   { href: "/stickers", label: "สต็อกสติกเกอร์" },
+  { href: "/supplies", label: "อุปกรณ์แพ็ค" },
 ];
 
 /**
