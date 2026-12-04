@@ -13,8 +13,10 @@ import { pool } from "@/lib/db";
  *   F order date · G arrival date · H minimum.
  * A row with nothing in A (the totals row) or no number in E ends nothing — it is skipped.
  *
- * The sheet is the master: when its "คงเหลือ" differs from the website, the website follows
- * and the change is logged. Items are keyed by table title + code (or name when there is
+ * Quantities: staff can also เพิ่ม/ลด on the website. So the sync only overwrites the website
+ * quantity when the sheet's "คงเหลือ" has CHANGED since the last sync (sheet_qty remembers the
+ * value last read). If someone edited the sheet, the sheet wins; if not, the website's +/-
+ * are kept. Every quantity change is logged. Items are keyed by table title + code (or name when there is
  * no code), so renaming an item in the sheet shows up as a new item; the old one is kept
  * but marked as no longer in the sheet.
  */
@@ -45,6 +47,8 @@ export type SupplySheetPreview = {
   sample_diff: { name: string; changes: string[] }[];
   skipped_rows: string[];
   missing_from_sheet: string[];
+  /** Sheet number did not move but the website was changed with เพิ่ม/ลด: the website number is kept. */
+  kept_web_qty: string[];
 };
 
 /** RFC 4180 CSV: quoted fields may hold commas, quotes ("") and line breaks. */
@@ -167,6 +171,7 @@ type DbRow = {
   per_pack: number | null;
   packs: number | null;
   qty: number;
+  sheet_qty: number | null;
   min_qty: number | null;
   order_date: string | null;
   arrive_date: string | null;
@@ -178,6 +183,8 @@ type Plan = {
   existing: DbRow | undefined;
   changes: string[];
   sortOrder: number;
+  /** Website quantity after the sync. */
+  qtyAfter: number;
 };
 
 const n = (v: number | null) => (v === null ? "-" : v.toLocaleString("th-TH"));
@@ -185,7 +192,7 @@ const n = (v: number | null) => (v === null ? "-" : v.toLocaleString("th-TH"));
 async function planSync(db: Pick<PoolClient, "query">, lock: boolean) {
   const { items, skipped, duplicates } = await readSupplySheet();
   const { rows } = await db.query<DbRow>(
-    `SELECT id, sheet_key, section, name, code, owner, per_pack, packs, qty, min_qty, order_date, arrive_date, in_sheet
+    `SELECT id, sheet_key, section, name, code, owner, per_pack, packs, qty, sheet_qty, min_qty, order_date, arrive_date, in_sheet
      FROM supplies${lock ? " FOR UPDATE" : ""}`,
   );
   const byKey = new Map(rows.map((r) => [r.sheet_key, r]));
@@ -193,9 +200,13 @@ async function planSync(db: Pick<PoolClient, "query">, lock: boolean) {
   const plans: Plan[] = items.map((item, sortOrder) => {
     const existing = byKey.get(item.key);
     const changes: string[] = [];
+    // The sheet only wins when its number moved since the last sync; otherwise keep the website's +/-.
+    const sheetMoved = !existing || existing.sheet_qty === null || existing.sheet_qty !== item.qty;
+    const qtyAfter = sheetMoved || !existing ? item.qty : existing.qty;
     if (!existing) changes.push(`เพิ่มใหม่ · คงเหลือ ${n(item.qty)}`);
     else {
-      if (existing.qty !== item.qty) changes.push(`คงเหลือ ${n(existing.qty)} → ${n(item.qty)}`);
+      if (existing.qty !== qtyAfter) changes.push(`คงเหลือ ${n(existing.qty)} → ${n(qtyAfter)} (ยอดในชีตเปลี่ยน)`);
+      else if (existing.sheet_qty !== item.qty) changes.push(`ยอดในชีต ${n(existing.sheet_qty)} → ${n(item.qty)} (ตรงกับเว็บอยู่แล้ว)`);
       if (existing.min_qty !== item.minQty) changes.push(`ขั้นต่ำ ${n(existing.min_qty)} → ${n(item.minQty)}`);
       if (existing.name !== item.name) changes.push(`ชื่อ ${existing.name} → ${item.name}`);
       if (existing.per_pack !== item.perPack) changes.push(`ต่อแพ็ค ${n(existing.per_pack)} → ${n(item.perPack)}`);
@@ -205,7 +216,7 @@ async function planSync(db: Pick<PoolClient, "query">, lock: boolean) {
       if (existing.arrive_date !== item.arriveDate) changes.push(`วันที่ของมาส่ง → ${item.arriveDate ?? "(ว่าง)"}`);
       if (!existing.in_sheet) changes.push("กลับมาอยู่ในชีต");
     }
-    return { item, existing, changes, sortOrder };
+    return { item, existing, changes, sortOrder, qtyAfter };
   });
 
   const keys = new Set(items.map((i) => i.key));
@@ -226,6 +237,9 @@ async function planSync(db: Pick<PoolClient, "query">, lock: boolean) {
     ].slice(0, 40),
     skipped_rows: skipped,
     missing_from_sheet: gone.map((r) => `${r.section} ${r.code ?? r.name}`),
+    kept_web_qty: plans
+      .filter((p) => p.existing && p.existing.sheet_qty === p.item.qty && p.existing.qty !== p.item.qty)
+      .map((p) => `${label(p.item)}: เว็บ ${n(p.existing!.qty)} · ชีต ${n(p.item.qty)}`),
   };
   return { preview, plans, gone };
 }
@@ -241,14 +255,14 @@ export async function applySupplySheetSync(): Promise<SupplySheetPreview> {
   try {
     await client.query("BEGIN");
     const { preview, plans, gone } = await planSync(client, true);
-    for (const { item, existing, changes, sortOrder } of plans) {
-      const values = [item.section, item.owner, item.name, item.code, item.perPack, item.packs, item.qty, item.minQty, item.orderDate, item.arriveDate, sortOrder];
+    for (const { item, existing, sortOrder, qtyAfter } of plans) {
+      const values = [item.section, item.owner, item.name, item.code, item.perPack, item.packs, qtyAfter, item.minQty, item.orderDate, item.arriveDate, sortOrder, item.qty];
       if (!existing) {
         const {
           rows: [created],
         } = await client.query<{ id: string }>(
-          `INSERT INTO supplies (section, owner, name, code, per_pack, packs, qty, min_qty, order_date, arrive_date, sort_order, sheet_key, in_sheet, sheet_synced_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true, now()) RETURNING id`,
+          `INSERT INTO supplies (section, owner, name, code, per_pack, packs, qty, min_qty, order_date, arrive_date, sort_order, sheet_qty, sheet_key, in_sheet, sheet_synced_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true, now()) RETURNING id`,
           [...values, item.key],
         );
         await client.query("INSERT INTO supply_stock_log (supply_id, qty_before, qty_after, reason) VALUES ($1, 0, $2, $3)", [
@@ -260,15 +274,15 @@ export async function applySupplySheetSync(): Promise<SupplySheetPreview> {
       }
       await client.query(
         `UPDATE supplies SET section = $1, owner = $2, name = $3, code = $4, per_pack = $5, packs = $6, qty = $7, min_qty = $8,
-           order_date = $9, arrive_date = $10, sort_order = $11, in_sheet = true, sheet_synced_at = now()
-         WHERE id = $12`,
+           order_date = $9, arrive_date = $10, sort_order = $11, sheet_qty = $12, in_sheet = true, sheet_synced_at = now()
+         WHERE id = $13`,
         [...values, existing.id],
       );
-      if (changes.length && existing.qty !== item.qty) {
+      if (existing.qty !== qtyAfter) {
         await client.query("INSERT INTO supply_stock_log (supply_id, qty_before, qty_after, reason) VALUES ($1, $2, $3, $4)", [
           existing.id,
           existing.qty,
-          item.qty,
+          qtyAfter,
           "ซิงค์จาก Google Sheet",
         ]);
       }

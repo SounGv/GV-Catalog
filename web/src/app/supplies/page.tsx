@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { SupplyArt } from "@/components/supply-art";
+import { SupplyQuickAdjust } from "@/components/supply-quick-adjust";
 import { SupplyPhotoUpload } from "@/components/supply-photo-upload";
 import { SupplySheetSync } from "@/components/supply-sheet-sync";
 import { listSupplies, type Supply } from "@/lib/supplies";
@@ -132,8 +133,11 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
                       {s.code ? <span className="text-sm text-muted">{s.name}</span> : null}
                       <span className={"mt-auto flex items-baseline gap-1 tabular-nums " + (isLow(s) ? "text-red-600" : "text-accent")}>
                         <span className="text-2xl font-bold">{th(s.qty)}</span>
-                        <span className="text-sm">ชิ้น{s.packs !== null ? ` · ${th(s.packs)} แพ็ค` : ""}</span>
+                        <span className="text-sm">ชิ้น{s.perPack ? ` · ${th(Math.floor(s.qty / s.perPack))} แพ็ค` : ""}</span>
                       </span>
+                      {s.sheetQty !== null && s.sheetQty !== s.qty ? (
+                        <span className="text-xs text-amber-700 tabular-nums">ในชีต {th(s.sheetQty)} · เว็บมีเพิ่ม/ลดหลังซิงค์</span>
+                      ) : null}
                       <div className="h-2 overflow-hidden rounded-full bg-neutral-100">
                         <div className={"h-full " + (isLow(s) ? "bg-red-500" : "bg-accent")} style={{ width: `${pct}%` }} />
                       </div>
@@ -151,6 +155,9 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
                           </> : null}
                         </span>
                       ) : null}
+                    </div>
+                    <div className="border-t border-line p-3">
+                      <SupplyQuickAdjust id={s.id} />
                     </div>
                   </li>
                 );

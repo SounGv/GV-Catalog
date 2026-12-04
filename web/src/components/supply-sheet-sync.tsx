@@ -99,6 +99,9 @@ export function SupplySheetSync({ lastSynced }: { lastSynced: string | null }) {
               {preview.skipped_rows.length ? (
                 <p className="mt-3 text-xs text-muted">แถวในชีตที่ข้าม (ไม่มีตัวเลขคงเหลือ): {preview.skipped_rows.join(" · ")}</p>
               ) : null}
+              {preview.kept_web_qty.length ? (
+                <p className="mt-1 text-xs text-sky-800">คงยอดในเว็บไว้ (มีเพิ่ม/ลดในเว็บ ชีตไม่ได้แก้): {preview.kept_web_qty.join(" · ")}</p>
+              ) : null}
               {preview.null_count ? <p className="mt-1 text-xs text-amber-700">{preview.null_count} รายการยังไม่ได้ใส่ขั้นต่ำในชีต</p> : null}
             </div>
             <div className="flex justify-end gap-2">

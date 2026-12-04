@@ -432,6 +432,10 @@ CREATE TABLE IF NOT EXISTS supply_stock_log (
   reason text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+-- "คงเหลือ" as last read from the sheet. The sync only overwrites qty when the sheet's
+-- number moved since then, so เพิ่ม/ลด made on the website are not lost.
+ALTER TABLE supplies ADD COLUMN IF NOT EXISTS sheet_qty integer;
+
 CREATE INDEX IF NOT EXISTS supply_stock_log_supply_idx ON supply_stock_log (supply_id, created_at DESC);
 
 DROP TRIGGER IF EXISTS supplies_set_updated_at ON supplies;

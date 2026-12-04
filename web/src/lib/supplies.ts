@@ -10,6 +10,8 @@ export type Supply = {
   perPack: number | null;
   packs: number | null;
   qty: number;
+  /** "คงเหลือ" as last read from the sheet; differs from qty after เพิ่ม/ลด on the website. */
+  sheetQty: number | null;
   minQty: number | null;
   orderDate: string | null;
   arriveDate: string | null;
@@ -27,6 +29,7 @@ type SupplyRow = {
   per_pack: number | null;
   packs: number | null;
   qty: number;
+  sheet_qty: number | null;
   min_qty: number | null;
   order_date: string | null;
   arrive_date: string | null;
@@ -37,7 +40,7 @@ type SupplyRow = {
 
 export async function listSupplies(q: string): Promise<Supply[]> {
   const { rows } = await pool.query<SupplyRow>(
-    `SELECT id, section, owner, name, code, per_pack, packs, qty, min_qty, order_date, arrive_date, image_url, in_sheet, sheet_synced_at
+    `SELECT id, section, owner, name, code, per_pack, packs, qty, sheet_qty, min_qty, order_date, arrive_date, image_url, in_sheet, sheet_synced_at
      FROM supplies
      WHERE $1 = '' OR name ILIKE $2 OR code ILIKE $2 OR section ILIKE $2
      ORDER BY in_sheet DESC, sort_order, name`,
@@ -52,6 +55,7 @@ export async function listSupplies(q: string): Promise<Supply[]> {
     perPack: r.per_pack,
     packs: r.packs,
     qty: r.qty,
+    sheetQty: r.sheet_qty,
     minQty: r.min_qty,
     orderDate: r.order_date,
     arriveDate: r.arrive_date,
