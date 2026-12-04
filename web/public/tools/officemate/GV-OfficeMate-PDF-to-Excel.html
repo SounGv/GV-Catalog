@@ -247,36 +247,46 @@ function orderRows(){
  * still the source of truth for what to print, this only flags whether it
  * matches what Catalog already knows so staff can spot a sticker swap.
  */
-function catalogLookup(sku){
+// The PO's "SKU" column is OfficeMate's own product number (e.g. 479597), not our SKU, so the row is found by its
+// barcode first, then by our model number written in the description ("UGREEN 75104", "#50821", "No.35501", "35999/ALU").
+function catalogLookup(x){
   if(!state.catalogBySku)return null;
-  return state.catalogBySku.get(String(sku||"").trim().toUpperCase())||null;
+  const bc=String(x.barcode||"").trim();
+  if(bc&&state.catalogByCode.has(bc))return state.catalogByCode.get(bc);
+  const own=state.catalogBySku.get(String(x.sku||"").trim().toUpperCase());if(own)return own;
+  for(const t of String(x.description||"").toUpperCase().match(/\d{4,6}[A-Z]{0,3}/g)||[]){const hit=state.catalogBySku.get(t);if(hit)return hit}
+  return null;
 }
 function bcStatus(x,c){
   if(!state.catalogBySku)return"unknown";
   const gtins=String(c.gtin||"").split(/[\s,;|/]+/).filter(g=>/^\d{8,14}$/.test(g));
   const po=String(x.barcode||"").trim();
-  if(!gtins.length||!po)return"unknown";
-  return gtins.includes(po)?"same":"change";
+  if(!po||(!gtins.length&&!c.officeMateBarcode))return"unknown";
+  return gtins.includes(po)||po===c.officeMateBarcode?"same":"change";
 }
 function bcRowClass(x,c){const t=bcStatus(x,c);return t==="change"?"bc-row-change":t==="unknown"&&state.catalogBySku?"bc-row-unknown":""}
 function bcTag(x,c){const t=bcStatus(x,c);return t==="change"?'<span class="bc-tag-change">⚠ ต้องเปลี่ยนบาร์โค้ด</span>':t==="unknown"&&state.catalogBySku?'<span class="bc-tag-unknown">เช็กรุ่นใน Catalog ไม่ได้</span>':""}
 function catalogCheck(x){
-  const hit=catalogLookup(x.sku);
-  if(!hit)return{gtin:"",officeMateBarcode:"",status:state.catalogBySku?"ไม่พบ SKU นี้ใน Catalog":""};
-  const poBarcode=String(x.barcode||"").trim();
-  if(!poBarcode)return{gtin:hit.gtin,officeMateBarcode:hit.officeMateBarcode,status:"ไม่มีบาร์โค้ดใน PO"};
-  if(String(hit.gtin||"").split(/[\s,;|/]+/).includes(poBarcode))return{gtin:hit.gtin,officeMateBarcode:hit.officeMateBarcode,status:"ตรงกับบาร์โค้ดหลัก"};
-  if(hit.officeMateBarcode&&poBarcode===hit.officeMateBarcode)return{gtin:hit.gtin,officeMateBarcode:hit.officeMateBarcode,status:"ตรงกับบาร์โค้ด OfficeMate ที่บันทึกไว้"};
-  return{gtin:hit.gtin,officeMateBarcode:hit.officeMateBarcode,status:"ต่างจากที่ระบบมี ตรวจสอบก่อนเปลี่ยนบาร์โค้ด"};
+  const hit=catalogLookup(x);
+  if(!hit)return{gtin:"",officeMateBarcode:"",status:state.catalogBySku?"ไม่พบรุ่นนี้ใน Catalog":""};
+  const poBarcode=String(x.barcode||"").trim(),r=status=>({gtin:hit.gtin,officeMateBarcode:hit.officeMateBarcode,status:`${status} · รุ่น ${hit.sku}`});
+  if(!poBarcode)return r("ไม่มีบาร์โค้ดใน PO");
+  if(String(hit.gtin||"").split(/[\s,;|/]+/).includes(poBarcode))return r("ตรงกับบาร์โค้ดหลัก");
+  if(hit.officeMateBarcode&&poBarcode===hit.officeMateBarcode)return r("ตรงกับบาร์โค้ด OfficeMate ที่บันทึกไว้");
+  return r("ต่างจากที่ระบบมี ตรวจสอบก่อนเปลี่ยนบาร์โค้ด");
 }
 async function syncCatalogBarcodes(silent=false){
   els.syncCatalogBtn.disabled=true;els.catalogInfo.textContent="กำลังซิงค์จาก Catalog…";
   try{
     const res=await fetch("/api/catalog/barcodes");
     if(!res.ok)throw Error("ซิงค์ไม่สำเร็จ (HTTP "+res.status+")");
-    const data=await res.json(),map=new Map();
-    for(const p of data.rows)map.set(String(p.sku).trim().toUpperCase(),{gtin:p.gtin,officeMateBarcode:p.retailerBarcodes?.OfficeMate||""});
-    state.catalogBySku=map;
+    const data=await res.json(),map=new Map(),byCode=new Map();
+    for(const p of data.rows){
+      const e={sku:String(p.sku).trim(),gtin:p.gtin,officeMateBarcode:p.retailerBarcodes?.OfficeMate||""};
+      map.set(e.sku.toUpperCase(),e);
+      for(const g of [...String(p.gtin||"").split(/[\s,;|/]+/),e.officeMateBarcode])if(/^\d{8,14}$/.test(g)&&!byCode.has(g))byCode.set(g,e);
+    }
+    state.catalogBySku=map;state.catalogByCode=byCode;
     els.catalogInfo.textContent=`ซิงค์แล้ว · ${map.size.toLocaleString()} SKU จาก Catalog`;
     render();
     if(!silent)toast("ซิงค์บาร์โค้ดจาก Catalog แล้ว");
