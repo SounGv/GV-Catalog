@@ -343,7 +343,7 @@
    return`<div class="st-label" style="width:${p.dieW}mm;height:${p.dieH}mm"><div class="st-in" style="top:${upMove}mm;padding:${F.pad+down}mm ${F.pad}mm 0"><div class="st-tx" data-ex="${txX}" data-ey="${txY}" style="transform:translate(${txX}mm,${txY}mm);flex:none;width:${effW}mm;margin:0 auto"><div class="st-line" style="font-size:${f.size.toFixed(2)}pt;line-height:1.1"><span style="font-size:${f.size.toFixed(2)}pt;transform:scaleX(${f.scale.toFixed(4)})">${esc(line1)}</span></div>${d?`<div class="st-detail" style="font-weight:400;font-size:${d.size.toFixed(1)}pt;line-height:1.2;padding:0;flex:none;margin:${big?.8:.5}mm 0 ${big?0:.7}mm;-webkit-line-clamp:${Math.max(d.lines,Math.floor(Math.max(2.4,room)/(d.size*1.2*.3528)))};max-height:none">${d&&d.rows&&d.rows.length>1?d.rows.map(r=>`<span style="display:block;white-space:nowrap">${esc(r)}</span>`).join(''):esc(it.text)}</div>`:''}</div><div class="st-bc" data-ex="${bcX}" data-ey="${bcY}" style="transform:translate(${bcX}mm,${bcY}mm)">${barSvg}</div></div></div>`;
   }
   // Sticker page "พิมพ์อะไรบนสติกเกอร์": 'barcode' = bars and digits only, made as tall as the label allows;
-  // 'name' = the model line and the name only, bigger, no bars. Centred on the label; the nudge pad still moves and sizes them.
+  // 'name' = the model / SKU only, big and bold, no bars. Centred on the label; the nudge pad still moves and sizes them.
   function labelOnly(it,p){
    const big=p.dieW>40,pad=big?2.2:1,tS=(p.txS??100)/100,bS=(p.bcS??100)/100,cl=(v,m)=>Math.max(-m,Math.min(m,Number(v)||0)),pt=.3528;
    const sh=p.shift||0,box=`width:${p.dieW}mm;height:${p.dieH}mm`,inW=p.dieW-pad*2;
@@ -353,11 +353,9 @@
     const bars=useEan(it.code)?ean13(it.code,{...p,eanBarH:barH-.9,digits}):barcode(it.code,{...p,bcH:barH})+`<div class="st-digits" style="font-size:${digits}pt">${esc(it.code)}</div>`;
     return wrap('st-bc',cl(p.bcX,3),cl(p.bcY,2),bars);
    }
-   const line1=/^fantech$/i.test(it.brand||'')?it.model:it.mc?`Model: ${it.mc} | P/N: ${it.model}`:`P/N: ${it.model}`;
-   const base=(big?11:7.5)*tS,f=fit(line1,inW*PX*.95,base,4.5),lineH=f.size*1.15*pt;
-   const room=Math.max(2,p.dieH-pad*2-lineH-.6),d=it.text?fitText(it.text,inW*PX*.95,room,base,(big?6:4)*Math.min(1,tS)):null;
-   const name=d?`<div class="st-detail" style="font-weight:700;font-size:${d.size.toFixed(1)}pt;line-height:1.2;margin:.6mm 0 0;padding:0;max-height:none;-webkit-line-clamp:unset;display:block">${d.rows&&d.rows.length>1?d.rows.map(r=>`<span style="display:block;white-space:nowrap">${esc(r)}</span>`).join(''):esc(it.text)}</div>`:'';
-   return wrap('st-tx',cl(p.txX,4),cl(p.txY,3),`<div class="st-line" style="font-size:${f.size.toFixed(2)}pt;line-height:1.15"><span style="font-size:${f.size.toFixed(2)}pt;transform:scaleX(${f.scale.toFixed(4)})">${esc(line1)}</span></div>${name}`);
+   // name only = the model / SKU alone in big bold letters, one line fitted to the label width (e.g. "FAN-HES-FT20-GEAR5")
+   const txt=String(it.model||'').trim(),maxPt=Math.min((big?20:12)*tS,(p.dieH-pad*2)/pt*.6),f=fit(txt,inW*PX*.94,maxPt,4);
+   return wrap('st-tx',cl(p.txX,4),cl(p.txY,3),`<div class="st-line" style="font-weight:900;font-size:${f.size.toFixed(2)}pt;line-height:1.1"><span style="font-size:${f.size.toFixed(2)}pt;transform:scaleX(${f.scale.toFixed(4)})">${esc(txt)}</span></div>`);
   }
   // Shelf price tag (sticker page, "ป้ายราคา จากไฟล์"): style 'b' = model above the barcode, price at the bottom;
   // style 'a' = model and a big price, no barcode. cents: 'low' small satang on the baseline · 'full' same size · 'round' whole baht.

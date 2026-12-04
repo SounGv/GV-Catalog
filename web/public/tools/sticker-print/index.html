@@ -6,7 +6,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Sarabun,"Segoe UI",sans-serif}
 .one{max-width:720px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-body:not(.omode) .only-only{display:none!important}
+body:not(.omode) .only-only{display:none!important}body:not(.nmode) .name-only{display:none!important}body.nmode .not-name{display:none!important}
+#freeText{width:100%;min-height:56px;border:2px solid var(--accent);border-radius:10px;padding:8px 14px;font:inherit;font-size:1.25rem;font-weight:700;box-sizing:border-box}
 .mtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--soft);border-radius:12px;padding:4px}
 .mtabs button{min-height:48px;border:0;border-radius:9px;background:transparent;font:inherit;font-weight:700;color:var(--muted);cursor:pointer}.mtabs button.on{background:var(--accent);color:#fff}
 body.pmode .one-only{display:none!important}body:not(.pmode) .price-only{display:none!important}
@@ -77,7 +78,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-header img{height:34px;width:auto}.app-header h1{margin:0;font-size:1.25rem}.app-header span{font-size:.9rem}
 .paper{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:.85rem;font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lockbar{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#f1f4f6;font-size:.85rem;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.lockbar button{min-height:36px;border:1px solid #cfd8de;border-radius:8px;background:#fff;padding:0 12px;font:inherit;font-weight:700;cursor:pointer}.paper small{font-weight:400;color:var(--muted)}.paper .pset{flex-basis:100%;font-weight:400;color:var(--ink)}.paper .pset b{font-weight:700}
 </style>
-<script defer src="../shared/JsBarcode.code128.min.js"></script><script defer src="../shared/agent-print.js"></script><script defer src="../shared/product-stickers.js?v=sn2"></script>
+<script defer src="../shared/JsBarcode.code128.min.js"></script><script defer src="../shared/agent-print.js"></script><script defer src="../shared/product-stickers.js?v=sn3"></script>
 <link rel="stylesheet" href="../shared/gv-header.css"></head>
 <body>
 <a class="back" href="/">&lsaquo; กลับหน้าหลัก</a>
@@ -95,17 +96,23 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   <div class="pchoice two" id="pStyle"><button type="button" data-v="b" class="on">รุ่น + บาร์โค้ด + ราคา<span>รุ่นบนบาร์โค้ด ราคาด้านล่าง</span></button><button type="button" data-v="a">รุ่น + ราคา<span>ไม่มีบาร์โค้ด ราคาตัวใหญ่</span></button></div>
   <div class="pchoice" id="pCents"><button type="button" data-v="low" class="on">฿1,335<small>.99</small><span>สตางค์ตัวเล็ก</span></button><button type="button" data-v="full">฿1,335.99<span>ตัวเท่ากัน</span></button><button type="button" data-v="round">฿1,336.-<span>ปัดเต็มบาท</span></button></div>
  </section>
- <section class="card one-only"><div class="steps"><b>1</b> พิมพ์เลข SKU</div>
+ <section class="card only-only"><div class="steps">พิมพ์อะไรบนสติกเกอร์</div>
+  <div class="seg" id="showSeg" role="group" aria-label="พิมพ์อะไรบนสติกเกอร์"><button type="button" data-v="barcode" class="on" aria-pressed="true">บาร์โค้ดอย่างเดียว<small>ค้นหา SKU แล้วพิมพ์แค่บาร์โค้ด</small></button><button type="button" data-v="name" aria-pressed="false">รหัสรุ่น / ข้อความ<small>พิมพ์ข้อความเอง ไม่มีบาร์โค้ด</small></button></div>
+ </section>
+ <section class="card name-only"><div class="steps"><b>1</b> พิมพ์รหัสรุ่นหรือข้อความ</div>
+  <input id="freeText" class="big" autocomplete="off" placeholder="เช่น FAN-HES-FT20-GEAR5" aria-label="ข้อความที่จะพิมพ์บนสติกเกอร์">
+  <p class="hint">พิมพ์อะไรก็ได้ 1 บรรทัด ระบบย่อขนาดตัวอักษรให้พอดีดวงเอง</p>
+ </section>
+ <section class="card one-only not-name"><div class="steps"><b>1</b> พิมพ์เลข SKU</div>
   <form class="add" id="addForm"><input id="skuInput" autocomplete="off" inputmode="text" placeholder="เลข SKU 4–5 หลัก เช่น 35501" aria-label="เลข SKU" autofocus><button class="btn" type="submit">ค้นหา</button></form>
   <p class="hint">หรือยิงบาร์โค้ดสินค้าลงช่องนี้ก็ได้ · รุ่นกล่องใช้ -BOX เช่น 60131-BOX</p>
   <p class="msg" id="msg" role="status"></p><div class="pick" id="pick"></div>
  </section>
- <section class="card one-only" id="foundCard" hidden><div class="steps"><b>2</b> ตรวจข้อมูลสินค้า</div>
+ <section class="card one-only not-name" id="foundCard" hidden><div class="steps"><b>2</b> ตรวจข้อมูลสินค้า</div>
   <div class="fhead"><span class="sku" id="fSku"></span><span class="badge">✓ พบใน Catalog</span><span class="badge" id="fType"></span></div>
   <div class="bc" id="fInfo"></div>
   <label class="fld">เลขบาร์โค้ด (แก้ได้)<input id="codeInput" class="mono" autocomplete="off" inputmode="text" aria-label="เลขบาร์โค้ดที่จะพิมพ์"></label><p class="note" id="codeNote"></p><button type="button" class="link" id="codeReset" hidden>ใช้เลขบาร์โค้ดจาก Catalog</button>
   <label class="fld">ชื่อใต้บาร์โค้ด (แก้ได้)<input id="nameInput" autocomplete="off"></label><button type="button" class="link" id="nameToggle">ใช้ชื่อเต็ม</button>
-  <div class="fld only-only" role="group" aria-label="พิมพ์อะไรบนสติกเกอร์">พิมพ์อะไรบนสติกเกอร์<div class="seg" id="showSeg"><button type="button" data-v="barcode" class="on" aria-pressed="true">บาร์โค้ดอย่างเดียว<small>ไม่มีชื่อ</small></button><button type="button" data-v="name" aria-pressed="false">ชื่อรุ่นอย่างเดียว<small>ไม่มีบาร์โค้ด</small></button></div></div>
  </section>
  <section class="card" id="printCard" hidden><div class="steps"><b>3</b> เลือกขนาดและจำนวน</div>
   <label class="fld">เครื่องพิมพ์ที่ใช้<select id="printer"><option value="birch">Birch DP-4432B</option><option value="tsc">TSC TE210</option><option value="xprinter">Xprinter XP-H500E</option></select></label>
@@ -126,7 +133,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
    <div class="readout" id="readout"></div><p class="edge" id="edge" hidden>ถึงขอบสติกเกอร์แล้ว ขยับต่อไม่ได้</p>
    <p class="note" style="text-align:center">กด "พิมพ์ทดสอบ" แล้วกดลูกศรตามที่เห็นบนสติกเกอร์จริง · ค่าจำไว้ในเครื่องนี้ แยกตามขนาด</p>
    <div class="prow2"><button type="button" class="test" id="testBtn2">พิมพ์ทดสอบ 2 แถว</button><button type="button" class="test" id="resetBtn2">ล้างค่า</button></div></div>
-  <label class="fld one-only">บาร์โค้ดที่จะพิมพ์<select id="source"></select></label>
+  <label class="fld one-only not-name">บาร์โค้ดที่จะพิมพ์<select id="source"></select></label>
   <details class="set" id="setBox"><summary>ตั้งค่าอื่นๆ (พิมพ์ตัวเลขเอง · ช่องว่างระหว่างดวง/แถว)</summary>
    <div class="grid"><label>ช่องว่างระหว่างดวง (มม.)<input id="gapX" type="number" min="0" max="6" step="0.1"></label><label>เลื่อนซ้าย–ขวา (มม.)<input id="shiftX" type="number" min="-4" max="6" step="0.5"></label><label>เลื่อนขึ้น–ลง (มม.)<input id="shift" type="number" min="-6" max="8" step="0.5"></label><label>ช่องว่างระหว่างแถว (มม.)<input id="pitch" type="number" min="0" max="6" step="0.5"></label></div>
    <h4 class="grp">เส้นบาร์โค้ด</h4><div class="grid"><label>ซ้าย–ขวา (มม.) · ค่าบวก = ไปทางขวา<input id="bcX" type="number" min="-8" max="8" step="0.5"></label><label>ขึ้น–ลง (มม.) · ค่าบวก = ลงล่าง<input id="bcY" type="number" min="-8" max="8" step="0.5"></label><label>ความสูงเส้น (%)<input id="bcS" type="number" min="50" max="150" step="5"></label></div>
@@ -193,8 +200,16 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   if(engine.reset)engine.reset();
   engine.update(P.filter(r=>r.on&&canRow(r)&&r.qty>0).map(r=>({code:codeFor(r),model:r.label||r.sku,qty:r.qty,status:'same',pick:true,price:r.price,pstyle:pStyle,cents:pCents})));
  }
+ const textMode=()=>mode==='only'&&stShow==='name'; // "รหัสรุ่น / ข้อความ": staff type the text, no SKU or barcode needed
+ function pushText(){
+  if(engine.reset)engine.reset();
+  const t=$('freeText').value.trim();
+  $('printCard').hidden=$('goBox').hidden=!t;
+  engine.update(t?[{code:'TXT-'+t,model:t,qty:qtyPreview(),status:'same',pick:true,show:'name'}]:[]);
+ }
  function pushToEngine(keepText){
   if(mode==='price'){pushPrice();return}
+  if(textMode()){pushText();return}
   if(!current)return;
   const code=printedCode(current);
   if(!code){engine.update([]);return}
@@ -231,7 +246,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   $('paper').innerHTML=pp?(direct?`🖨 พิมพ์ตรงเข้า <b>${pn}</b> ผ่านโปรแกรมพิมพ์ ✓ · สติกเกอร์ <b>${+pp.w.toFixed(1)} × ${+sizeH().toFixed(1)} มม.</b> · Gap <b>3 มม.</b> <small>(ไม่ต้องตั้งกระดาษในไดรเวอร์หรือในหน้าต่างพิมพ์)</small>`:`🖨 ตอนกดพิมพ์ เลือกเครื่อง <b>${pn}</b> · กระดาษ <b>${+pp.w.toFixed(1)} × ${+pp.h.toFixed(1)} มม.</b> <small>(หน้านี้ส่งขนาดกระดาษให้เอง)</small><span class="pset">ค่าไดรเวอร์: สเกล <b>100%</b> · ขอบ <b>None</b> · ${tip}${$('printer').value==='tsc'?' · <small>เปิดโปรแกรมพิมพ์ (print-agent) จะพิมพ์ตรงโดยไม่ต้องตั้งค่านี้</small>':''}</span>`):'';
   const lk=engine.locked();$('nudgeBox').hidden=lk;$('setBox').hidden=lk;
   $('lockbar').innerHTML=lk?'<span>🔒 ใช้ค่ามาตรฐาน · ทุกคอมพิมพ์ตรงกัน</span><button type="button" id="lockBtn">ปลดล็อกเพื่อปรับตำแหน่ง</button>':'<span>🔓 ปรับตำแหน่งได้ · ค่าที่ปรับจำไว้เฉพาะคอมนี้</span><button type="button" id="lockBtn">ล็อกกลับเป็นค่ามาตรฐาน</button>';
-  const ready=mode==='price'?pTotal()>0&&!!eng('tbody tr'):!!current&&!!eng('tbody tr');
+  const ready=mode==='price'?pTotal()>0&&!!eng('tbody tr'):(textMode()||!!current)&&!!eng('tbody tr');
   $('goBtn').innerHTML=n>0?`พิมพ์สติกเกอร์ <b id="goN">${n}</b> ดวง`:'ใส่จำนวนดวงก่อน';$('goBtn').disabled=!ready||n===0;$('testBtn').disabled=!ready;
   if(!prevRow){host.innerHTML='';$('cap').textContent='';return}
   host.innerHTML='';host.style.transform='none';host.style.width='auto';const row=prevRow.cloneNode(true);host.append(row);
@@ -280,7 +295,8 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
  // barcode only or model/name only, remembered on this computer
 function showSeg(){for(const b of $('showSeg').children){const on=b.dataset.v===stShow;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}}
 showSeg();
-$('showSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;stShow=b.dataset.v;try{localStorage.setItem('gv-sticker-show',stShow)}catch(_){}showSeg();pushToEngine(true);refresh()});
+$('showSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;stShow=b.dataset.v;try{localStorage.setItem('gv-sticker-show',stShow)}catch(_){}showSeg();setMode(mode);if(textMode())$('freeText').focus()});
+$('freeText').addEventListener('input',()=>{pushText();refresh()});
 $('nameToggle').addEventListener('click',()=>{if(!current)return;const toFull=$('nameToggle').textContent==='ใช้ชื่อเต็ม';$('nameInput').value=toFull?nameFull():nameShort();pushToEngine(true);refresh();nameToggleLabel()});
 
  $('qty').addEventListener('input',()=>{pushToEngine(true);refresh()});
@@ -306,8 +322,9 @@ $('nameToggle').addEventListener('click',()=>{if(!current)return;const toFull=$(
  const money=n=>'฿'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  const escH=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  function loadXlsx(){if(window.XLSX)return Promise.resolve();return new Promise((ok,bad)=>{const s=document.createElement('script');s.src='/tools/receiving/xlsx.full.min.js';s.onload=ok;s.onerror=()=>bad(Error('โหลดตัวอ่าน Excel ไม่สำเร็จ'));document.head.append(s)})}
- function setMode(m){mode=m;document.body.classList.toggle('pmode',m==='price');document.body.classList.toggle('omode',m==='only');for(const b of $('mtabs').children)b.classList.toggle('on',b.dataset.m===m);
+ function setMode(m){mode=m;document.body.classList.toggle('pmode',m==='price');document.body.classList.toggle('omode',m==='only');document.body.classList.toggle('nmode',textMode());for(const b of $('mtabs').children)b.classList.toggle('on',b.dataset.m===m);
   if(m==='price'){if(engSet('size').value!=='s3'){setEngine('size','s3');for(const k of KEYS)$(k).value=engSet(k).value;syncSeg()}const has=P.length>0;$('printCard').hidden=!has;$('goBox').hidden=!has;pushPrice()}
+  else if(textMode())pushText();
   else{if(engine.reset)engine.reset();if(current)show(current);else{engine.update([]);$('printCard').hidden=$('goBox').hidden=true}}
   refresh()}
  // one SKU / scanned barcode / model code -> price-tag rows. A model code that is not a SKU itself (e.g. "T2A") opens into
