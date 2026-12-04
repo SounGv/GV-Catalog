@@ -47,6 +47,7 @@ button{font:inherit}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border-radius:12px;padding:4px;gap:4px}
 .seg button{min-height:52px;border:0;border-radius:9px;background:transparent;font-weight:700;color:var(--muted);cursor:pointer}.seg button.on{background:var(--accent);color:#fff}
 .seg small{display:block;font-weight:400;font-size:.78rem}
+.seg3{grid-template-columns:repeat(3,1fr)}.seg3 button{padding:4px 6px;line-height:1.3}
 .qbox{display:flex;align-items:center;gap:8px}
 .qbox .s{width:48px;height:48px;border:1px solid #cfd8de;border-radius:10px;background:#fff;font-size:1.4rem;font-weight:700;cursor:pointer}
 .qbox input{width:92px;height:48px;border:1px solid #cfd8de;border-radius:10px;text-align:center;font:inherit;font-size:1.3rem;font-weight:800}
@@ -75,7 +76,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-header img{height:34px;width:auto}.app-header h1{margin:0;font-size:1.25rem}.app-header span{font-size:.9rem}
 .paper{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:var(--soft);color:var(--accent);font-size:.85rem;font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center}.lockbar{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#f1f4f6;font-size:.85rem;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.lockbar button{min-height:36px;border:1px solid #cfd8de;border-radius:8px;background:#fff;padding:0 12px;font:inherit;font-weight:700;cursor:pointer}.paper small{font-weight:400;color:var(--muted)}.paper .pset{flex-basis:100%;font-weight:400;color:var(--ink)}.paper .pset b{font-weight:700}
 </style>
-<script defer src="../shared/JsBarcode.code128.min.js"></script><script defer src="../shared/agent-print.js"></script><script defer src="../shared/product-stickers.js?v=sn1"></script>
+<script defer src="../shared/JsBarcode.code128.min.js"></script><script defer src="../shared/agent-print.js"></script><script defer src="../shared/product-stickers.js?v=sn2"></script>
 <link rel="stylesheet" href="../shared/gv-header.css"></head>
 <body>
 <a class="back" href="/">&lsaquo; กลับหน้าหลัก</a>
@@ -103,6 +104,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   <div class="bc" id="fInfo"></div>
   <label class="fld">เลขบาร์โค้ด (แก้ได้)<input id="codeInput" class="mono" autocomplete="off" inputmode="text" aria-label="เลขบาร์โค้ดที่จะพิมพ์"></label><p class="note" id="codeNote"></p><button type="button" class="link" id="codeReset" hidden>ใช้เลขบาร์โค้ดจาก Catalog</button>
   <label class="fld">ชื่อใต้บาร์โค้ด (แก้ได้)<input id="nameInput" autocomplete="off"></label><button type="button" class="link" id="nameToggle">ใช้ชื่อเต็ม</button>
+  <div class="fld" role="group" aria-label="พิมพ์อะไรบนสติกเกอร์">พิมพ์อะไรบนสติกเกอร์<div class="seg seg3" id="showSeg"><button type="button" data-v="all" class="on" aria-pressed="true">ครบ<small>รุ่น · ชื่อ · บาร์โค้ด</small></button><button type="button" data-v="barcode" aria-pressed="false">บาร์โค้ดอย่างเดียว<small>ไม่มีชื่อ</small></button><button type="button" data-v="name" aria-pressed="false">ชื่อรุ่นอย่างเดียว<small>ไม่มีบาร์โค้ด</small></button></div></div>
  </section>
  <section class="card" id="printCard" hidden><div class="steps"><b>3</b> เลือกขนาดและจำนวน</div>
   <label class="fld">เครื่องพิมพ์ที่ใช้<select id="printer"><option value="birch">Birch DP-4432B</option><option value="tsc">TSC TE210</option><option value="xprinter">Xprinter XP-H500E</option></select></label>
@@ -150,6 +152,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
  const gtinsOf=p=>String(p.gtin||'').split(/[\s,;|/]+/).filter(g=>/^\d{8,14}$/.test(g));
  const eanOk=c=>{if(!/^\d{13}$/.test(c))return false;let s=0;for(let i=0;i<12;i++)s+=Number(c[i])*(i%2?3:1);return(10-s%10)%10===Number(c[12])};
  const msg=(t,cls)=>{$('msg').textContent=t||'';$('msg').className='msg'+(cls?' '+cls:'')};
+ let stShow='all';try{const v=localStorage.getItem('gv-sticker-show');if(['all','barcode','name'].includes(v))stShow=v}catch(_){} // ครบ / บาร์โค้ดอย่างเดียว / ชื่อรุ่นอย่างเดียว
  let mode='one',P=[],pStyle='b',pCents='low';           // ป้ายราคา จากไฟล์: rows of the price file
  // a row prints when it has a price and a barcode; without a barcode it still prints as รุ่น + ราคา (no bars needed)
  const canRow=r=>r.price>0&&(!!r.code||pStyle==='a'),codeFor=r=>r.code||'NB-'+r.sku;
@@ -194,7 +197,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   const code=printedCode(current);
   if(!code){engine.update([]);return}
   const text=$('nameInput').value;
-  engine.update([{code,model:current.sku,mc:modelCode(current.name),brand:current.brand==='Fantech'?'FANTECH':'',desc:descOf(current.name),qty:qtyPreview(),status:'same',pick:true}]);
+  engine.update([{code,model:current.sku,mc:modelCode(current.name),brand:current.brand==='Fantech'?'FANTECH':'',desc:descOf(current.name),qty:qtyPreview(),status:'same',pick:true,show:stShow}]);
   const row=eng('tbody tr');if(!row)return;
   const t=row.querySelector('[data-f=text]'),q=row.querySelector('[data-f=qty]'),p=row.querySelector('[data-f=pick]');
   if(keepText&&text!==''&&t&&t.value!==text){t.value=text;t.dispatchEvent(new Event('input',{bubbles:true}))}
@@ -272,7 +275,11 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
  const nameShort=()=>{const P=window.GVProductStickers;return(P&&P.shortName&&P.shortName(current.name,current.sku))||descOf(current.name)};
  const nameFull=()=>{const P=window.GVProductStickers;return(P&&P.fullName&&P.fullName(current.sku))||descOf(current.name)};
  function nameToggleLabel(){if(!current)return;$('nameToggle').textContent=$('nameInput').value.trim()===nameFull().trim()?'ใช้ชื่อย่อ':'ใช้ชื่อเต็ม'}
- $('nameToggle').addEventListener('click',()=>{if(!current)return;const toFull=$('nameToggle').textContent==='ใช้ชื่อเต็ม';$('nameInput').value=toFull?nameFull():nameShort();pushToEngine(true);refresh();nameToggleLabel()});
+ // what goes on the sticker: everything, the barcode only, or the model/name only (kept for the next SKU too)
+function showSeg(){for(const b of $('showSeg').children){const on=b.dataset.v===stShow;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}}
+showSeg();
+$('showSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;stShow=b.dataset.v;try{localStorage.setItem('gv-sticker-show',stShow)}catch(_){}showSeg();pushToEngine(true);refresh()});
+$('nameToggle').addEventListener('click',()=>{if(!current)return;const toFull=$('nameToggle').textContent==='ใช้ชื่อเต็ม';$('nameInput').value=toFull?nameFull():nameShort();pushToEngine(true);refresh();nameToggleLabel()});
 
  $('qty').addEventListener('input',()=>{pushToEngine(true);refresh()});
  $('qMinus').addEventListener('click',()=>{$('qty').value=Math.max(1,qtyNow()-1);pushToEngine(true);refresh()});
