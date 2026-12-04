@@ -353,9 +353,30 @@
     const bars=useEan(it.code)?ean13(it.code,{...p,eanBarH:barH-.9,digits}):barcode(it.code,{...p,bcH:barH})+`<div class="st-digits" style="font-size:${digits}pt">${esc(it.code)}</div>`;
     return wrap('st-bc',cl(p.bcX,3),cl(p.bcY,2),bars);
    }
-   // name only = the model / SKU alone in big bold letters, one line fitted to the label width (e.g. "FAN-HES-FT20-GEAR5")
-   const txt=String(it.model||'').trim(),maxPt=Math.min((big?20:12)*tS,(p.dieH-pad*2)/pt*.6),f=fit(txt,inW*PX*.94,maxPt,4);
-   return wrap('st-tx',cl(p.txX,4),cl(p.txY,3),`<div class="st-line" style="font-weight:900;font-size:${f.size.toFixed(2)}pt;line-height:1.1"><span style="font-size:${f.size.toFixed(2)}pt;transform:scaleX(${f.scale.toFixed(4)})">${esc(txt)}</span></div>`);
+   // name only = the typed model / text alone in big bold letters (e.g. "FAN-HES-FT20-GEAR5"). Auto fit: a long text is
+   // broken into 1-3 lines (after a dash or at a space) so the letters stay as big as possible, and never leaves the label.
+   const lines=nameLines(String(it.model||'').trim(),inW*PX*.94,p.dieH-pad*2-.6,(big?28:16)*tS);
+   return wrap('st-tx',cl(p.txX,4),cl(p.txY,3),`<div class="st-line" style="font-weight:900;font-size:${lines.size.toFixed(2)}pt;line-height:1.1;white-space:nowrap">${lines.rows.map(r=>`<span style="display:block;font-size:${lines.size.toFixed(2)}pt">${esc(r)}</span>`).join('')}</div>`);
+  }
+  function nameLines(txt,maxPx,availMm,maxPt){
+   const pt=.3528,toks=[];
+   for(const w of txt.split(/\s+/).filter(Boolean)){const parts=w.split(/(?<=-)/);parts.forEach((s,i)=>toks.push({s,sp:i===parts.length-1}))}
+   if(!toks.length)return{size:maxPt,rows:['']};
+   const probe=document.createElement('span');probe.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre;font-family:Arial,sans-serif;font-weight:900;font-size:10pt';document.body.append(probe);
+   const W=t=>{probe.textContent=t;return probe.getBoundingClientRect().width||1};
+   const join=(a,b)=>toks.slice(a,b).map((t,i,arr)=>t.s+(t.sp&&i<arr.length-1?' ':'')).join('').trim();
+   let best=null;
+   for(let n=1;n<=Math.min(3,toks.length);n++){
+    // every way to cut the tokens into n lines; keep the one whose widest line is narrowest
+    const cuts=(from,left)=>left===1?[[toks.length]]:Array.from({length:toks.length-from-left+1},(_,k)=>from+1+k).flatMap(c=>cuts(c,left-1).map(r=>[c,...r]));
+    for(const ends of cuts(0,n)){
+     let a=0;const rows=ends.map(e=>{const r=join(a,e);a=e;return r});
+     const size=Math.min(maxPt,...rows.map(r=>10*maxPx/W(r)),availMm/(n*1.1*pt));
+     if(!best||size>best.size*(n>best.rows.length?1.08:1))best={size,rows}; // another line only when it makes the letters clearly bigger
+    }
+   }
+   probe.remove();
+   return best;
   }
   // Shelf price tag (sticker page, "ป้ายราคา จากไฟล์"): style 'b' = model above the barcode, price at the bottom;
   // style 'a' = model and a big price, no barcode. cents: 'low' small satang on the baseline · 'full' same size · 'round' whole baht.
