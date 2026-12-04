@@ -6,7 +6,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Sarabun,"Segoe UI",sans-serif}
 .one{max-width:720px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.mtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);border-radius:12px;padding:4px}
+body:not(.omode) .only-only{display:none!important}
+.mtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--soft);border-radius:12px;padding:4px}
 .mtabs button{min-height:48px;border:0;border-radius:9px;background:transparent;font:inherit;font-weight:700;color:var(--muted);cursor:pointer}.mtabs button.on{background:var(--accent);color:#fff}
 body.pmode .one-only{display:none!important}body:not(.pmode) .price-only{display:none!important}
 .pfile{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pfile .fn{font-weight:700;overflow-wrap:anywhere;min-width:0}
@@ -82,7 +83,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
 <a class="back" href="/">&lsaquo; กลับหน้าหลัก</a>
 <header class="app-header"><img src="logo.jpeg" alt="Gadget Villa"><div><h1>พิมพ์สติกเกอร์บาร์โค้ดสินค้า</h1><span>พิมพ์ทีละรุ่น · ระบบเติมชื่อกับบาร์โค้ดจาก Catalog ให้</span></div></header>
 <main class="one">
- <div class="mtabs" id="mtabs" role="tablist"><button type="button" data-m="one" class="on">พิมพ์ทีละรุ่น</button><button type="button" data-m="price">ป้ายราคา</button></div>
+ <div class="mtabs" id="mtabs" role="tablist"><button type="button" data-m="one" class="on">พิมพ์ทีละรุ่น</button><button type="button" data-m="price">ป้ายราคา</button><button type="button" data-m="only" title="พิมพ์บาร์โค้ดอย่างเดียว หรือชื่อรุ่นอย่างเดียว">บาร์โค้ด / ชื่อรุ่น</button></div>
  <section class="card price-only" id="priceCard"><div class="steps"><b>1</b> ใส่รุ่นกับราคา แล้วกดพิมพ์ (หลายรุ่นกด + เพิ่มอีกรุ่น)</div>
   <form class="padd" id="pAdd"><input id="pSku" autocomplete="off" placeholder="SKU / รุ่น / ยิงบาร์โค้ด เช่น 75701HC" aria-label="SKU หรือรุ่น"><input id="pPrice" inputmode="decimal" autocomplete="off" placeholder="ราคา" aria-label="ราคา"><select id="pVat" aria-label="ราคาที่ใส่"><option value="in">รวม VAT แล้ว</option><option value="ex">ก่อน VAT (+7%)</option></select><button class="btn ghost" type="submit" data-a="add">+ เพิ่มอีกรุ่น</button><button class="btn" type="submit" data-a="print">พิมพ์</button></form>
   <div class="pfile" style="margin-top:6px;font-size:.88rem;color:var(--muted,#5b6670)">มีหลายรุ่นในไฟล์ Excel? <label style="color:var(--accent);font-weight:700;text-decoration:underline;cursor:pointer;min-height:32px;display:inline-flex;align-items:center">อัปไฟล์แทน<input type="file" id="pFile" accept=".xlsx,.xls" hidden></label><span class="fn" id="pName"></span></div>
@@ -104,7 +105,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   <div class="bc" id="fInfo"></div>
   <label class="fld">เลขบาร์โค้ด (แก้ได้)<input id="codeInput" class="mono" autocomplete="off" inputmode="text" aria-label="เลขบาร์โค้ดที่จะพิมพ์"></label><p class="note" id="codeNote"></p><button type="button" class="link" id="codeReset" hidden>ใช้เลขบาร์โค้ดจาก Catalog</button>
   <label class="fld">ชื่อใต้บาร์โค้ด (แก้ได้)<input id="nameInput" autocomplete="off"></label><button type="button" class="link" id="nameToggle">ใช้ชื่อเต็ม</button>
-  <div class="fld" role="group" aria-label="พิมพ์อะไรบนสติกเกอร์">พิมพ์อะไรบนสติกเกอร์<div class="seg seg3" id="showSeg"><button type="button" data-v="all" class="on" aria-pressed="true">ครบ<small>รุ่น · ชื่อ · บาร์โค้ด</small></button><button type="button" data-v="barcode" aria-pressed="false">บาร์โค้ดอย่างเดียว<small>ไม่มีชื่อ</small></button><button type="button" data-v="name" aria-pressed="false">ชื่อรุ่นอย่างเดียว<small>ไม่มีบาร์โค้ด</small></button></div></div>
+  <div class="fld only-only" role="group" aria-label="พิมพ์อะไรบนสติกเกอร์">พิมพ์อะไรบนสติกเกอร์<div class="seg" id="showSeg"><button type="button" data-v="barcode" class="on" aria-pressed="true">บาร์โค้ดอย่างเดียว<small>ไม่มีชื่อ</small></button><button type="button" data-v="name" aria-pressed="false">ชื่อรุ่นอย่างเดียว<small>ไม่มีบาร์โค้ด</small></button></div></div>
  </section>
  <section class="card" id="printCard" hidden><div class="steps"><b>3</b> เลือกขนาดและจำนวน</div>
   <label class="fld">เครื่องพิมพ์ที่ใช้<select id="printer"><option value="birch">Birch DP-4432B</option><option value="tsc">TSC TE210</option><option value="xprinter">Xprinter XP-H500E</option></select></label>
@@ -152,7 +153,8 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
  const gtinsOf=p=>String(p.gtin||'').split(/[\s,;|/]+/).filter(g=>/^\d{8,14}$/.test(g));
  const eanOk=c=>{if(!/^\d{13}$/.test(c))return false;let s=0;for(let i=0;i<12;i++)s+=Number(c[i])*(i%2?3:1);return(10-s%10)%10===Number(c[12])};
  const msg=(t,cls)=>{$('msg').textContent=t||'';$('msg').className='msg'+(cls?' '+cls:'')};
- let stShow='all';try{const v=localStorage.getItem('gv-sticker-show');if(['all','barcode','name'].includes(v))stShow=v}catch(_){} // ครบ / บาร์โค้ดอย่างเดียว / ชื่อรุ่นอย่างเดียว
+ // tab "บาร์โค้ด / ชื่อรุ่น อย่างเดียว" (mode 'only'): same flow as พิมพ์ทีละรุ่น, the sticker has the barcode only or the model/name only
+ let stShow='barcode';try{const v=localStorage.getItem('gv-sticker-show');if(['barcode','name'].includes(v))stShow=v}catch(_){}
  let mode='one',P=[],pStyle='b',pCents='low';           // ป้ายราคา จากไฟล์: rows of the price file
  // a row prints when it has a price and a barcode; without a barcode it still prints as รุ่น + ราคา (no bars needed)
  const canRow=r=>r.price>0&&(!!r.code||pStyle==='a'),codeFor=r=>r.code||'NB-'+r.sku;
@@ -197,7 +199,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   const code=printedCode(current);
   if(!code){engine.update([]);return}
   const text=$('nameInput').value;
-  engine.update([{code,model:current.sku,mc:modelCode(current.name),brand:current.brand==='Fantech'?'FANTECH':'',desc:descOf(current.name),qty:qtyPreview(),status:'same',pick:true,show:stShow}]);
+  engine.update([{code,model:current.sku,mc:modelCode(current.name),brand:current.brand==='Fantech'?'FANTECH':'',desc:descOf(current.name),qty:qtyPreview(),status:'same',pick:true,show:mode==='only'?stShow:'all'}]);
   const row=eng('tbody tr');if(!row)return;
   const t=row.querySelector('[data-f=text]'),q=row.querySelector('[data-f=qty]'),p=row.querySelector('[data-f=pick]');
   if(keepText&&text!==''&&t&&t.value!==text){t.value=text;t.dispatchEvent(new Event('input',{bubbles:true}))}
@@ -275,7 +277,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
  const nameShort=()=>{const P=window.GVProductStickers;return(P&&P.shortName&&P.shortName(current.name,current.sku))||descOf(current.name)};
  const nameFull=()=>{const P=window.GVProductStickers;return(P&&P.fullName&&P.fullName(current.sku))||descOf(current.name)};
  function nameToggleLabel(){if(!current)return;$('nameToggle').textContent=$('nameInput').value.trim()===nameFull().trim()?'ใช้ชื่อย่อ':'ใช้ชื่อเต็ม'}
- // what goes on the sticker: everything, the barcode only, or the model/name only (kept for the next SKU too)
+ // barcode only or model/name only, remembered on this computer
 function showSeg(){for(const b of $('showSeg').children){const on=b.dataset.v===stShow;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))}}
 showSeg();
 $('showSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;stShow=b.dataset.v;try{localStorage.setItem('gv-sticker-show',stShow)}catch(_){}showSeg();pushToEngine(true);refresh()});
@@ -304,7 +306,7 @@ $('nameToggle').addEventListener('click',()=>{if(!current)return;const toFull=$(
  const money=n=>'฿'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  const escH=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  function loadXlsx(){if(window.XLSX)return Promise.resolve();return new Promise((ok,bad)=>{const s=document.createElement('script');s.src='/tools/receiving/xlsx.full.min.js';s.onload=ok;s.onerror=()=>bad(Error('โหลดตัวอ่าน Excel ไม่สำเร็จ'));document.head.append(s)})}
- function setMode(m){mode=m;document.body.classList.toggle('pmode',m==='price');for(const b of $('mtabs').children)b.classList.toggle('on',b.dataset.m===m);
+ function setMode(m){mode=m;document.body.classList.toggle('pmode',m==='price');document.body.classList.toggle('omode',m==='only');for(const b of $('mtabs').children)b.classList.toggle('on',b.dataset.m===m);
   if(m==='price'){if(engSet('size').value!=='s3'){setEngine('size','s3');for(const k of KEYS)$(k).value=engSet(k).value;syncSeg()}const has=P.length>0;$('printCard').hidden=!has;$('goBox').hidden=!has;pushPrice()}
   else{if(engine.reset)engine.reset();if(current)show(current);else{engine.update([]);$('printCard').hidden=$('goBox').hidden=true}}
   refresh()}
