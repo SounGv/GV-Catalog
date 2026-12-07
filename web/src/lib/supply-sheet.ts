@@ -10,8 +10,9 @@ import { pool } from "@/lib/db";
  * ("กล่อง (ตอม+นุช)" — the people in brackets look after it) whose column F reads
  * "วันที่สั่งของ", then a header row whose column E reads "คงเหลือ", then one row per item:
  *   A name/size · B short code · C pieces per pack · D packs · E pieces left ·
- *   F order date · G arrival date · H minimum.
- * A row with nothing in A (the totals row) or no number in E ends nothing — it is skipped.
+ *   F order date · G arrival date · H minimum · K cost per piece (บาท, may have decimals).
+ * A row with nothing in A (the totals row) is skipped; a row with a name but an empty E is a
+ * new item with 0 left.
  *
  * Quantities: staff can also เพิ่ม/ลด on the website. So the sync only overwrites the website
  * quantity when the sheet's "คงเหลือ" has CHANGED since the last sync (sheet_qty remembers the
@@ -34,6 +35,8 @@ type SheetItem = {
   orderDate: string | null;
   arriveDate: string | null;
   minQty: number | null;
+  /** Cost per piece in baht (column K), e.g. 7.75. */
+  cost: number | null;
 };
 
 export type SupplySheetPreview = {
@@ -93,6 +96,11 @@ const whole = (v: string | undefined) => {
   const s = (clean(v) ?? "").replace(/,/g, "");
   return /^\d+$/.test(s) ? Number(s) : null;
 };
+/** "7.75" / "1,320" → number; anything else → null. */
+const money = (v: string | undefined) => {
+  const s = (clean(v) ?? "").replace(/,/g, "");
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : null;
+};
 const keyOf = (section: string, codeOrName: string) => `${section}::${codeOrName}`.replace(/\s+/g, "").toLowerCase();
 
 export async function readSupplySheet(): Promise<{ items: SheetItem[]; skipped: string[]; duplicates: number }> {
@@ -129,7 +137,15 @@ export async function readSupplySheet(): Promise<{ items: SheetItem[]; skipped: 
       return;
     }
     if (!inItems || !a) return;
-    const qty = whole(cells[4]);
+    // A phone number jotted under a table ("n0884769450") is not an item.
+    if (/^[a-z]?\d{9,}$/i.test(a.replace(/[\s-]/g, ""))) {
+      skipped.push(`แถว ${rowNo}: ${a}`);
+      return;
+    }
+    // A new item typed with its name only ("เทปชมพูรับเข้า") counts as 0 until someone fills E;
+    // text in E that is not a number is skipped so it is never read as a wrong quantity.
+    const qtyCell = clean(cells[4]);
+    const qty = qtyCell === null ? 0 : whole(cells[4]);
     if (qty === null) {
       skipped.push(`แถว ${rowNo}: ${a}`);
       return;
@@ -155,6 +171,7 @@ export async function readSupplySheet(): Promise<{ items: SheetItem[]; skipped: 
       orderDate: clean(cells[5]),
       arriveDate: clean(cells[6]),
       minQty: whole(cells[7]),
+      cost: money(cells[10]),
     });
   });
   if (!items.length) throw new Error("รูปแบบชีตไม่ตรง (ไม่พบตารางที่มีหัวคอลัมน์ \"คงเหลือ\")");
@@ -173,6 +190,7 @@ type DbRow = {
   qty: number;
   sheet_qty: number | null;
   min_qty: number | null;
+  cost: number | null;
   order_date: string | null;
   arrive_date: string | null;
   in_sheet: boolean;
@@ -192,7 +210,7 @@ const n = (v: number | null) => (v === null ? "-" : v.toLocaleString("th-TH"));
 async function planSync(db: Pick<PoolClient, "query">, lock: boolean) {
   const { items, skipped, duplicates } = await readSupplySheet();
   const { rows } = await db.query<DbRow>(
-    `SELECT id, sheet_key, section, name, code, owner, per_pack, packs, qty, sheet_qty, min_qty, order_date, arrive_date, in_sheet
+    `SELECT id, sheet_key, section, name, code, owner, per_pack, packs, qty, sheet_qty, min_qty, cost::float8 AS cost, order_date, arrive_date, in_sheet
      FROM supplies${lock ? " FOR UPDATE" : ""}`,
   );
   const byKey = new Map(rows.map((r) => [r.sheet_key, r]));
@@ -207,6 +225,7 @@ async function planSync(db: Pick<PoolClient, "query">, lock: boolean) {
     else {
       if (existing.qty !== qtyAfter) changes.push(`คงเหลือ ${n(existing.qty)} → ${n(qtyAfter)} (ยอดในชีตเปลี่ยน)`);
       else if (existing.sheet_qty !== item.qty) changes.push(`ยอดในชีต ${n(existing.sheet_qty)} → ${n(item.qty)} (ตรงกับเว็บอยู่แล้ว)`);
+      if (existing.cost !== item.cost) changes.push(`ต้นทุน ${existing.cost ?? "-"} → ${item.cost ?? "-"} บาท/ชิ้น`);
       if (existing.min_qty !== item.minQty) changes.push(`ขั้นต่ำ ${n(existing.min_qty)} → ${n(item.minQty)}`);
       if (existing.name !== item.name) changes.push(`ชื่อ ${existing.name} → ${item.name}`);
       if (existing.per_pack !== item.perPack) changes.push(`ต่อแพ็ค ${n(existing.per_pack)} → ${n(item.perPack)}`);
@@ -256,13 +275,13 @@ export async function applySupplySheetSync(): Promise<SupplySheetPreview> {
     await client.query("BEGIN");
     const { preview, plans, gone } = await planSync(client, true);
     for (const { item, existing, sortOrder, qtyAfter } of plans) {
-      const values = [item.section, item.owner, item.name, item.code, item.perPack, item.packs, qtyAfter, item.minQty, item.orderDate, item.arriveDate, sortOrder, item.qty];
+      const values = [item.section, item.owner, item.name, item.code, item.perPack, item.packs, qtyAfter, item.minQty, item.orderDate, item.arriveDate, sortOrder, item.qty, item.cost];
       if (!existing) {
         const {
           rows: [created],
         } = await client.query<{ id: string }>(
-          `INSERT INTO supplies (section, owner, name, code, per_pack, packs, qty, min_qty, order_date, arrive_date, sort_order, sheet_qty, sheet_key, in_sheet, sheet_synced_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true, now()) RETURNING id`,
+          `INSERT INTO supplies (section, owner, name, code, per_pack, packs, qty, min_qty, order_date, arrive_date, sort_order, sheet_qty, cost, sheet_key, in_sheet, sheet_synced_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, true, now()) RETURNING id`,
           [...values, item.key],
         );
         await client.query("INSERT INTO supply_stock_log (supply_id, qty_before, qty_after, reason) VALUES ($1, 0, $2, $3)", [
@@ -274,8 +293,8 @@ export async function applySupplySheetSync(): Promise<SupplySheetPreview> {
       }
       await client.query(
         `UPDATE supplies SET section = $1, owner = $2, name = $3, code = $4, per_pack = $5, packs = $6, qty = $7, min_qty = $8,
-           order_date = $9, arrive_date = $10, sort_order = $11, sheet_qty = $12, in_sheet = true, sheet_synced_at = now()
-         WHERE id = $13`,
+           order_date = $9, arrive_date = $10, sort_order = $11, sheet_qty = $12, cost = $13, in_sheet = true, sheet_synced_at = now()
+         WHERE id = $14`,
         [...values, existing.id],
       );
       if (existing.qty !== qtyAfter) {

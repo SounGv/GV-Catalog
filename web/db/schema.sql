@@ -435,6 +435,8 @@ CREATE TABLE IF NOT EXISTS supply_stock_log (
 -- "คงเหลือ" as last read from the sheet. The sync only overwrites qty when the sheet's
 -- number moved since then, so เพิ่ม/ลด made on the website are not lost.
 ALTER TABLE supplies ADD COLUMN IF NOT EXISTS sheet_qty integer;
+-- Cost per piece in baht (sheet column K); value on hand = qty × cost.
+ALTER TABLE supplies ADD COLUMN IF NOT EXISTS cost numeric(12, 2);
 
 CREATE INDEX IF NOT EXISTS supply_stock_log_supply_idx ON supply_stock_log (supply_id, created_at DESC);
 

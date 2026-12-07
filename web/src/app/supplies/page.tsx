@@ -15,6 +15,7 @@ function sheetEditUrl(): string | null {
   return id ? `https://docs.google.com/spreadsheets/d/${id}/edit` : null;
 }
 const th = (n: number) => n.toLocaleString("th-TH");
+const baht = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const isLow = (s: Supply) => s.minQty !== null && s.qty < s.minQty;
 
 function status(s: Supply): { tone: string; text: string } {
@@ -32,6 +33,8 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
   const supplies = onlyLow ? all.filter(isLow) : all;
   const lowCount = all.filter(isLow).length;
   const sheetUrl = sheetEditUrl();
+  const totalValue = all.reduce((sum, s) => sum + (s.cost !== null ? s.qty * s.cost : 0), 0);
+  const noCost = all.filter((s) => s.inSheet && s.cost === null).length;
   const lastSynced = all.reduce<string | null>((latest, s) => (s.sheetSyncedAt && (!latest || s.sheetSyncedAt > latest) ? s.sheetSyncedAt : latest), null);
 
   const sections: { name: string; owner: string | null; items: Supply[] }[] = [];
@@ -50,6 +53,10 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
           <p className="text-base text-muted">
             กล่อง · บับเบิ้ล · เทปใส · สติ๊กเกอร์ — {th(all.length)} รายการ
             {lowCount ? <span className="text-red-600"> · ต่ำกว่าขั้นต่ำ {lowCount} รายการ</span> : null}
+          </p>
+          <p className="text-sm text-muted tabular-nums">
+            มูลค่าคงเหลือรวม ฿{th(Math.round(totalValue))}
+            {noCost ? ` · ยังไม่มีต้นทุน ${noCost} รายการ` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -144,6 +151,16 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
                       <span className="flex flex-wrap justify-between gap-1 text-xs text-muted tabular-nums">
                         <span>ขั้นต่ำ {s.minQty !== null ? th(s.minQty) : "—"}</span>
                         {s.perPack !== null ? <span>{th(s.perPack)} ชิ้น/แพ็ค</span> : null}
+                      </span>
+                      <span className="flex flex-wrap justify-between gap-1 text-xs tabular-nums">
+                        {s.cost !== null ? (
+                          <>
+                            <span className="text-muted">ต้นทุน ฿{baht(s.cost)}/ชิ้น</span>
+                            <span className="font-medium text-ink">มูลค่า ฿{th(Math.round(s.qty * s.cost))}</span>
+                          </>
+                        ) : (
+                          <span className="text-amber-700">ยังไม่มีต้นทุนในชีต</span>
+                        )}
                       </span>
                       {s.orderDate || s.arriveDate ? (
                         <span className="rounded-[6px] bg-amber-50 px-2 py-1 text-xs leading-snug text-amber-900">

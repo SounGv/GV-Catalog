@@ -13,6 +13,8 @@ export type Supply = {
   /** "คงเหลือ" as last read from the sheet; differs from qty after เพิ่ม/ลด on the website. */
   sheetQty: number | null;
   minQty: number | null;
+  /** Cost per piece in baht, from the sheet column K. */
+  cost: number | null;
   orderDate: string | null;
   arriveDate: string | null;
   imageUrl: string | null;
@@ -31,6 +33,7 @@ type SupplyRow = {
   qty: number;
   sheet_qty: number | null;
   min_qty: number | null;
+  cost: number | null;
   order_date: string | null;
   arrive_date: string | null;
   image_url: string | null;
@@ -40,7 +43,7 @@ type SupplyRow = {
 
 export async function listSupplies(q: string): Promise<Supply[]> {
   const { rows } = await pool.query<SupplyRow>(
-    `SELECT id, section, owner, name, code, per_pack, packs, qty, sheet_qty, min_qty, order_date, arrive_date, image_url, in_sheet, sheet_synced_at
+    `SELECT id, section, owner, name, code, per_pack, packs, qty, sheet_qty, min_qty, cost::float8 AS cost, order_date, arrive_date, image_url, in_sheet, sheet_synced_at
      FROM supplies
      WHERE $1 = '' OR name ILIKE $2 OR code ILIKE $2 OR section ILIKE $2
      ORDER BY in_sheet DESC, sort_order, name`,
@@ -57,6 +60,7 @@ export async function listSupplies(q: string): Promise<Supply[]> {
     qty: r.qty,
     sheetQty: r.sheet_qty,
     minQty: r.min_qty,
+    cost: r.cost,
     orderDate: r.order_date,
     arriveDate: r.arrive_date,
     imageUrl: r.image_url,

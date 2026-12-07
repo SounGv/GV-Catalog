@@ -155,11 +155,15 @@ function BubbleBag({ clear, label }: { clear: boolean; label: string }) {
 }
 
 function TapeRoll({ label }: { label: string }) {
-  // The online GV tape is green-tinted; the offline one is plain clear/amber.
+  // Colour from the name: online GV tape and "เทปเขียว" are green, "เทปชมพู" (receiving) is pink,
+  // the rest clear/amber. Only the online GV tape carries the screen-printed GV logo.
   const g = /ออนไลน์|online/i.test(label);
-  const c = g
-    ? { body: "#9fd3a0", band: "#bfe3bf", face: "#dcf0dc", stroke: "#7fbf82", core: "#5f9e63" }
-    : { body: "#cdb98f", band: "#e2d3b0", face: "#efe6cf", stroke: "#cdb98f", core: "#b08a52" };
+  const c =
+    g || /เขียว/.test(label)
+      ? { body: "#9fd3a0", band: "#bfe3bf", face: "#dcf0dc", stroke: "#7fbf82", core: "#5f9e63" }
+      : /ชมพู/.test(label)
+        ? { body: "#f2a7c3", band: "#f7c4d7", face: "#fbe1ea", stroke: "#e58bae", core: "#c0607f" }
+        : { body: "#cdb98f", band: "#e2d3b0", face: "#efe6cf", stroke: "#cdb98f", core: "#b08a52" };
   return (
     <svg viewBox="0 0 200 150" className="h-full w-full" role="img" aria-label={label}>
       <defs>
