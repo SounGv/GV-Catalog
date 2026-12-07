@@ -121,9 +121,9 @@
     <aside class="side">
       <h2>1 · ไฟล์ PO</h2><p class="sub">รองรับ Excel (.xlsx .xlsb .xls) CSV และ PDF จากลูกค้าได้โดยตรง</p>
       <div class="drop" id="drop"><strong>ลากไฟล์ PO มาวางที่นี่</strong><span>หรือเลือกไฟล์ Excel ของลูกค้า</span><button class="btn primary" id="choose" type="button">เลือกไฟล์ PO</button><input class="file" id="poFile" type="file" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.pdf"></div>
-      <div class="info" id="fileInfo">ยังไม่ได้เลือกไฟล์<br><b>Master:</b> AIS Pricelist v2 · 50 รายการ</div>
+      <div class="info" id="fileInfo">ยังไม่ได้เลือกไฟล์<br><b>Master:</b> AIS Pricelist v2 + รุ่นใหม่ 8 ธ.ค. 2026 · 65 รายการ</div>
       <div class="side-actions"><button class="btn secondary" id="reset">เริ่มงานใหม่</button></div>
-      <details class="admin"><summary>ผู้ดูแลระบบ: อัปเดต Product Master</summary><p class="sub">อัปโหลดไฟล์ .xlsx หรือ .xlsb ที่มีหัวข้อ Ugreen Code, Material Code, Barcode, Product Name, SRP, น้ำหนัก, Pack, Box Type, ขนาดกล่อง และน้ำหนักกล่อง</p><input class="file" id="masterFile" type="file" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.pdf"><button class="btn secondary" id="masterChoose" type="button">เลือกไฟล์ Master</button><div class="info" id="masterInfo">AIS Pricelist 19 Aug 2026-v2 · 50 รายการ</div></details>
+      <details class="admin"><summary>ผู้ดูแลระบบ: อัปเดต Product Master</summary><p class="sub">อัปโหลดไฟล์ .xlsx หรือ .xlsb ที่มีหัวข้อ Ugreen Code, Material Code, Barcode, Product Name, SRP, น้ำหนัก, Pack, Box Type, ขนาดกล่อง และน้ำหนักกล่อง</p><input class="file" id="masterFile" type="file" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.pdf"><button class="btn secondary" id="masterChoose" type="button">เลือกไฟล์ Master</button><div class="info" id="masterInfo">AIS Pricelist 19 Aug 2026-v2 + รุ่นใหม่ 8 Dec 2026 · 65 รายการ</div></details>
     </aside>
     <section class="main">
       <div class="card empty" id="empty"><div><div class="empty-icon">⌁</div><h2>รอไฟล์ PO</h2><p>เมื่ออัปโหลดแล้ว ระบบจะแสดงรายการสินค้า จำนวนกล่อง น้ำหนักรวม และสถานะความพร้อมก่อนพิมพ์</p></div></div>
@@ -732,9 +732,174 @@ let master=[
     "unitWeight": 0.38,
     "pack": 0,
     "box": "D"
+  },
+  {
+    "model": "75116HC",
+    "code": "75116HC",
+    "material": "1000032141",
+    "barcode": "1000032141",
+    "name": "UGRE WALLCHARGE 75116HC HACIPUPU 65W GN",
+    "price": 990,
+    "unitWeight": 0.197,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "45063HC",
+    "code": "45063HC",
+    "material": "1000032142",
+    "barcode": "1000032142",
+    "name": "UGRE CABLE USBC 2.0M 45063HC HACIPUPU GN",
+    "price": 399,
+    "unitWeight": 0.077,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "75701HC",
+    "code": "75701HC",
+    "material": "1000032143",
+    "barcode": "1000032143",
+    "name": "UGRE PWB 10K HACIPUPU 75701HC 55W CCC GN",
+    "price": 1790,
+    "unitWeight": 0.354,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "65840HC",
+    "code": "65840HC",
+    "material": "1000032144",
+    "barcode": "1000032144",
+    "name": "UGRE PWB 5K HACIPUPU 65840HC MAGN 20W GN",
+    "price": 1490,
+    "unitWeight": 0.221,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "45091HC",
+    "code": "45091HC",
+    "material": "1000032145",
+    "barcode": "1000032145",
+    "name": "UGRE WALLCHARGE 45091HC HACIPUPU 100W GN",
+    "price": 1990,
+    "unitWeight": 0.342,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "45091B",
+    "code": "45091B",
+    "material": "1000032148",
+    "barcode": "1000032148",
+    "name": "UGRE WALLCHARGER 45091B NEXODE 100W GRAY",
+    "price": 1990,
+    "unitWeight": 0.343,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "65862",
+    "code": "65862",
+    "material": "1000032149",
+    "barcode": "1000032149",
+    "name": "UGRE CABLE USB-C 2.0 65862 1M 100W GY",
+    "price": 340,
+    "unitWeight": 0.05,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "65863",
+    "code": "65863",
+    "material": "1000032150",
+    "barcode": "1000032150",
+    "name": "UGRE CABLE USB-C 2.0 65863 2M 100W GY",
+    "price": 390,
+    "unitWeight": 0.086,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "80150",
+    "code": "80150",
+    "material": "1000032151",
+    "barcode": "1000032151",
+    "name": "UGRE CABLE USB-C 3.2 80150 1M GRAY",
+    "price": 590,
+    "unitWeight": 0.097,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "75161C",
+    "code": "75161C",
+    "material": "1000032152",
+    "barcode": "1000032152",
+    "name": "UGRE PWB 10K 75161C B.IN CABLE DG 20W BK",
+    "price": 890,
+    "unitWeight": 0.299,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "95424B",
+    "code": "95424B",
+    "material": "1000032155",
+    "barcode": "1000032155",
+    "name": "UGRE PWB 20K 95424B FASTCHARG 20W CCC BK",
+    "price": 1090,
+    "unitWeight": 0.534,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "35524B",
+    "code": "35524B",
+    "material": "1000032156",
+    "barcode": "1000032156",
+    "name": "UGRE PWB 20K 35524B 2-WAY FAST 130W GRAY",
+    "price": 2190,
+    "unitWeight": 0.624,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "75702B",
+    "code": "75702B",
+    "material": "1000032157",
+    "barcode": "1000032157",
+    "name": "UGRE PWB 25K 75702B W/100WCABLE 200W GY",
+    "price": 4390,
+    "unitWeight": 0.788,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "25919C",
+    "code": "25919C",
+    "material": "1000032153",
+    "barcode": "1000032153",
+    "name": "UGRE PWB 10K 25919C MAGNETIC FAST 20W BK",
+    "price": 1090,
+    "unitWeight": 0.319,
+    "pack": 0,
+    "box": "D"
+  },
+  {
+    "model": "75777",
+    "code": "75777",
+    "material": "1000032147",
+    "barcode": "1000032147",
+    "name": "UGRE TWS EARBUDS 75777 HITUNES3 ROSEGOLD",
+    "price": 599,
+    "unitWeight": 0.129,
+    "pack": 0,
+    "box": "D"
   }
 ];
-const state={file:null,rows:[],mode:'product',po:'',masterSource:'AIS Pricelist 19 Aug 2026-v2 (50 รายการ ฝังในระบบ)'};
+const state={file:null,rows:[],mode:'product',po:'',masterSource:'AIS Pricelist 19 Aug 2026-v2 + รุ่นใหม่ 8 Dec 2026 (65 รายการ ฝังในระบบ)'};
 const demo=()=>master.map(x=>({...x}));
 const txt=v=>String(v==null?'':v).trim();
 const key=v=>{let s=txt(v);if(/^\d+(?:\.0+)?$/.test(s))s=String(parseInt(s,10));return s.toUpperCase()};
