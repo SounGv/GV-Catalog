@@ -30,7 +30,7 @@ window.GVAgent = (function () {
 
   // rows: [{html, copies?}] in print order; identical consecutive rows are merged into copies, identical rows are rasterised once.
   // Returns {ok, error, handled}: handled=false means the caller should fall back to the browser print dialog.
-  async function printRows(printer, widthMm, heightMm, rows, draw) {
+  async function printRows(printer, widthMm, heightMm, rows, draw, gapMm) {
     var jobs = [], cache = new Map();
     for (var n = 0; n < rows.length; n++) {
       var html = rows[n], last = jobs[jobs.length - 1];
@@ -40,7 +40,7 @@ window.GVAgent = (function () {
     }
     var res = await fetch(URL_ + '/print', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ printer: printer, widthMm: widthMm, heightMm: heightMm, gapMm: 3, jobs: jobs.map(function (j) { return { w: j.w, h: j.h, data: j.data, copies: j.copies }; }) })
+      body: JSON.stringify({ printer: printer, widthMm: widthMm, heightMm: heightMm, gapMm: gapMm > 0 ? gapMm : 3, jobs: jobs.map(function (j) { return { w: j.w, h: j.h, data: j.data, copies: j.copies }; }) })
     });
     var b = await res.json().catch(function () { return {}; });
     return { ok: res.ok, error: b.error || b.result || '', handled: res.ok || !/ยังไม่รองรับ/.test(b.error || '') };
