@@ -124,8 +124,10 @@ export async function readSupplySheet(): Promise<{ items: SheetItem[]; skipped: 
     if (clean(cells[5])?.includes("สั่งของ") && a) {
       // Title row: "กล่อง (ตอม+นุช)" → section "กล่อง", owner "ตอม, นุช". Only the LAST
       // bracket is the owner: "สติ๊กเกอร์ ลาซาด้า ( ND ) (น็อต)" → owner "น็อต".
-      const m = a.match(/^(.*)\(([^()]*)\)\s*$/);
-      section = (m ? m[1] : a).replace(/\s+/g, " ").trim();
+      // A trailing "สั่งกับพี่ใหม่" note after the bracket ("เทปใส (เบ้น,ใหม่) สั่งกับพี่โน็ต") is not part of
+      // the section or the owner: drop it first so the section stays "เทปใส" and old items still match.
+      const m = a.replace(/\s*สั่งกับ.*$/, "").match(/^(.*)\(([^()]*)\)\s*$/);
+      section = (m ? m[1] : a.replace(/\s*สั่งกับ.*$/, "")).replace(/\s+/g, " ").trim();
       owner = m ? m[2].split(/[+,]/).map((s) => s.trim()).filter(Boolean).join(", ") || null : null;
       // "บับเบิ้ลใส" has no separate header row: its title row already reads "คงเหลือ" in E.
       inItems = clean(cells[4]) === "คงเหลือ";
