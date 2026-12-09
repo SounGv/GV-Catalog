@@ -437,6 +437,8 @@ CREATE TABLE IF NOT EXISTS supply_stock_log (
 ALTER TABLE supplies ADD COLUMN IF NOT EXISTS sheet_qty integer;
 -- Cost per piece in baht (sheet column K); value on hand = qty × cost.
 ALTER TABLE supplies ADD COLUMN IF NOT EXISTS cost numeric(12, 2);
+-- "ตำแหน่งเก็บ" (sheet column I): where the stock is kept, free text, e.g. "ตึกGV28 ตึกป๋า19".
+ALTER TABLE supplies ADD COLUMN IF NOT EXISTS storage_location text;
 
 CREATE INDEX IF NOT EXISTS supply_stock_log_supply_idx ON supply_stock_log (supply_id, created_at DESC);
 

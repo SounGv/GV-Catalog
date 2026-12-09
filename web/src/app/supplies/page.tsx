@@ -162,6 +162,11 @@ export default async function SuppliesPage({ searchParams }: SuppliesPageProps) 
                           <span className="text-amber-700">ยังไม่มีต้นทุนในชีต</span>
                         )}
                       </span>
+                      {s.storageLocation ? (
+                        <span className="text-xs leading-snug text-muted">
+                          <b className="font-medium text-ink">ตำแหน่งเก็บ:</b> {s.storageLocation}
+                        </span>
+                      ) : null}
                       {s.orderDate || s.arriveDate ? (
                         <span className="rounded-[6px] bg-amber-50 px-2 py-1 text-xs leading-snug text-amber-900">
                           {s.orderDate ? <>
