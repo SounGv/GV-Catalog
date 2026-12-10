@@ -19,10 +19,10 @@
  <label style="display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px"><input id="labelSep" type="checkbox" checked style="width:20px;height:20px"> เว้น 1 แถวว่างเมื่อจบแต่ละรุ่น (ไว้เซ็นกำกับก่อนพิมพ์รุ่นต่อไป)</label><div id="labelStatus" role="status"></div><div class="label-controls"><button id="labelPreviewBtn">ตรวจตัวอย่าง</button><button id="labelPrintBtn">พิมพ์ที่เลือก</button><button id="labelTestBtn">พิมพ์ทดสอบ 3 แถว</button></div><div id="labelPreview"></div>`;
  document.getElementById('workPanels').append(host);
  const $=id=>document.getElementById(id);let report=null,items=[],overrides=new Map();
- function modelOf(desc){return(String(desc||'').match(/\b\d{5}(?:-?BOX|[A-Z])?\b/i)||[])[0]||'';}
+ function modelOf(desc){return(String(desc||'').match(/\b\d{5}(?:-?BOX|[A-Z]{1,2})?\b/i)||[])[0]||'';}
  function shortName(desc){
-  const sku=(desc.match(/\b\d{5}(?:-?BOX|[A-Z])?\b/i)||[])[0]||'';
-  const color=(desc.match(/\b(Black|White|Purple|Grey|Gray|Silver|Blue)\b/i)||[])[0]||'';
+  const sku=(desc.match(/\b\d{5}(?:-?BOX|[A-Z]{1,2})?\b/i)||[])[0]||'';
+  const color=(desc.match(/\b(Black|White|Purple|Grey|Gray|Silver|Blue|Green)\b/i)||[])[0]||'';
   const length=(desc.match(/\b\d+(?:\.\d+)?M\b/i)||[])[0]||'';
   const watt=(desc.match(/\b\d+W\b/i)||[])[0]||'';
   const capacity=(desc.match(/\b\d+mAh\b/i)||[])[0]||'';
@@ -37,7 +37,7 @@
   // A model with no known product type still gets a readable line: the description without brand, model numbers, price and brackets.
   if(!kind.trim()){
    const words=desc.replace(/\([^)]*\)/g,' ').replace(/\bGV\s*\d*\.?\d*\b/gi,' ').replace(/\bUGREEN\b/gi,' ').replace(/\bCS\b/g,' ')
-    .replace(/\b[A-Za-z]{1,3}\d{2,4}[A-Za-z]?\b/g,' ').replace(/\b\d{5}(?:-?BOX|[A-Z])?\b/gi,' ').replace(/\s\d{2,4}\.?\s*$/,' ')
+    .replace(/\b[A-Za-z]{1,3}\d{2,4}[A-Za-z]?\b/g,' ').replace(/\b\d{5}(?:-?BOX|[A-Z]{1,2})?\b/gi,' ').replace(/\s\d{2,4}\.?\s*$/,' ')
     .split(/\s+/).filter(Boolean);
    kind=words.slice(0,5).join(' ');
   }
