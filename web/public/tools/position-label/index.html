@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>พิมพ์ป้ายตำแหน่งคลัง</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f8fa;--surface:#fff;--ink:#18232b;--muted:#64748b;--line:#e5e9ed;--accent:#185c45;--soft:#e8f2ed;--warn-bg:#fff6dc;--warn:#6f5200;--bad:#9b2a22;--bd:#cfd6dc}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Sarabun,"Segoe UI",sans-serif}
+button{font:inherit}
+.one{max-width:760px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 2px rgba(21,32,24,.06)}
+.steps{display:flex;gap:8px;align-items:center;font-weight:700}
+.steps b{background:var(--accent);color:#fff;border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;flex:none}
+.sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.sizes button{min-height:76px;border:2px solid var(--bd);background:#fff;border-radius:12px;padding:8px 6px;font-weight:800;line-height:1.3;cursor:pointer}
+.sizes button span{display:block;font-weight:400;font-size:.78rem;color:var(--muted)}
+.sizes button.on{border-color:var(--accent);background:var(--soft)}
+.hint,.note{margin:8px 0 0;color:var(--muted);font-size:.88rem}
+textarea{width:100%;min-height:150px;margin-top:10px;border:2px solid var(--accent);border-radius:10px;padding:10px 14px;font:700 1.1rem/1.5 ui-monospace,Consolas,monospace;resize:vertical}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:700}
+.fld input,.fld select{min-height:48px;width:100%;border:1px solid var(--bd);border-radius:10px;padding:6px 12px;font:inherit;font-weight:400;font-size:1rem;background:#fff}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+@media(max-width:560px){.row{grid-template-columns:1fr 1fr}.sizes{grid-template-columns:1fr}}
+details{margin-top:10px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:var(--accent)}
+.ghost{min-height:48px;padding:0 16px;border:1px solid var(--accent);border-radius:10px;background:#fff;color:var(--accent);font-weight:700;cursor:pointer;margin-top:10px}
+.sum{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.sum span{border-radius:99px;padding:0 10px;font-size:.85rem;font-weight:700;line-height:26px}
+.sum .ok{background:var(--soft);color:var(--accent)}.sum .w{background:var(--warn-bg);color:var(--warn)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;margin-top:10px}.chk input{width:22px;height:22px;accent-color:var(--accent)}
+.prev{background:var(--soft);border-radius:12px;padding:14px;margin-top:12px;display:flex;justify-content:center;overflow:hidden}
+.stage{transform-origin:top left;background:#fff;box-shadow:0 0 0 1px #9aa5ae}
+.nav{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:8px;color:var(--muted);font-size:.9rem;font-variant-numeric:tabular-nums}
+.nav button{min-width:44px;min-height:44px;border:1px solid var(--bd);border-radius:10px;background:#fff;font-size:1.2rem;cursor:pointer}
+.go{width:100%;min-height:58px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:800;font-size:1.15rem;cursor:pointer;margin-top:14px}
+.go[disabled]{background:#9db5ab;cursor:not-allowed}
+.test{margin-top:8px;width:100%;min-height:48px;border:1px solid var(--accent);border-radius:12px;background:#fff;color:var(--accent);font-weight:700;cursor:pointer}.test[disabled]{opacity:.5;cursor:not-allowed}
+.msg{margin:10px 0 0;font-size:.95rem}.msg.bad{color:var(--bad)}.msg.ok{color:var(--accent);font-weight:700}
+.agent{margin:10px 0 0;padding:8px 12px;border-radius:10px;font-size:.88rem;background:#f1f4f6}.agent.up{background:var(--soft);color:var(--accent);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-header img{height:34px;width:auto}.app-header h1{margin:0;font-size:1.25rem}.app-header span{font-size:.9rem}
+#printRoot{display:none}
+@media print{html,body{margin:0;background:#fff}body.printing>*:not(#printRoot){display:none!important}body.printing #printRoot{display:block}.pg{overflow:hidden;break-after:page;page-break-after:always}.pg:last-child{break-after:auto;page-break-after:auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<style id="pgStyle"></style>
+<script defer src="../receiving/qrcode.browser.js"></script><script defer src="../shared/agent-print.js"></script><script defer src="../shared/back-link.js"></script>
+<link rel="stylesheet" href="../shared/gv-header.css"></head>
+<body>
+<a class="back" href="/">&lsaquo; กลับหน้าหลัก</a>
+<header class="app-header"><img src="../sticker-print/logo.jpeg" alt="Gadget Villa"><div><h1>พิมพ์ป้ายตำแหน่งคลัง</h1><span>ชื่อตำแหน่ง + QR · 3 ไซส์</span></div></header>
+<main class="one">
+ <section class="card"><div class="steps"><b>1</b> เลือกไซส์ป้าย</div>
+  <div class="sizes" id="sizes" role="group" aria-label="ไซส์ป้าย"></div>
+ </section>
+ <section class="card"><div class="steps"><b>2</b> ใส่ชื่อตำแหน่ง</div>
+  <textarea id="list" spellcheck="false" autocomplete="off" aria-label="ชื่อตำแหน่ง บรรทัดละ 1 ตำแหน่ง" placeholder="บรรทัดละ 1 ตำแหน่ง (วางจาก Excel ได้)&#10;3B-01-11&#10;3B-01-12&#10;CW-001"></textarea>
+  <p class="hint">QR ในป้ายเก็บชื่อตำแหน่งเต็ม เช่น 3B-01-11 ตรงกับชื่อตำแหน่งใน BigSeller</p>
+  <details><summary>สร้างเป็นช่วง (เช่น 3B-01-01 ถึง 3B-01-20)</summary>
+   <div class="row">
+    <label class="fld">ข้างหน้า<input id="rPre" placeholder="3B-01-" autocomplete="off"></label>
+    <label class="fld">เริ่มที่<input id="rFrom" type="number" inputmode="numeric" min="0" value="1"></label>
+    <label class="fld">ถึง<input id="rTo" type="number" inputmode="numeric" min="0" value="20"></label>
+    <label class="fld">กี่หลัก<input id="rDig" type="number" inputmode="numeric" min="1" max="6" value="2"></label>
+   </div>
+   <button type="button" class="ghost" id="rAdd">+ เพิ่มช่วงนี้ลงรายการ</button>
+  </details>
+  <div class="sum" id="sum"></div><p class="msg" id="msg" role="status"></p>
+ </section>
+ <section class="card"><div class="steps"><b>3</b> ตรวจตัวอย่างแล้วพิมพ์</div>
+  <label class="chk" id="splitRow"><input type="checkbox" id="split" checked>แยกโซนไว้มุมขวาบน (3B-01-11 → ชื่อ 01-11 + โซน 3B)</label>
+  <div class="row" style="grid-template-columns:1fr 1fr">
+   <label class="fld">ดวงต่อตำแหน่ง<input id="copies" type="number" inputmode="numeric" min="1" max="50" value="1"></label>
+   <label class="fld">เครื่องพิมพ์<select id="printer"><option value="birch">Birch DP-4432B</option><option value="tsc">TSC TE210</option><option value="xprinter">Xprinter XP-H500E</option></select></label>
+  </div>
+  <div class="prev" id="prevBox"><div class="stage" id="stage"></div></div>
+  <div class="nav"><button type="button" id="pPrev" aria-label="ดวงก่อนหน้า">‹</button><span id="pIdx">ยังไม่มีตำแหน่ง</span><button type="button" id="pNext" aria-label="ดวงถัดไป">›</button></div>
+  <p class="agent" id="agent"></p>
+  <button class="go" id="go" type="button" disabled>พิมพ์ <b id="goN">0</b> ดวง</button>
+  <button class="test" id="testBtn" type="button" disabled>พิมพ์ทดสอบ 1 ดวงก่อน</button>
+  <p class="note" id="paper"></p>
+ </section>
+</main>
+<div id="printRoot"></div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// sizes in mm. n = position name, t = zone tag, q = QR (mod = mm per QR dot: whole printer dots at 203 dpi so the code stays sharp)
+const SIZES={
+ a:{w:101.6,h:152.4,title:'4 × 6 นิ้ว',sub:'ชั้น/พาเลทใหญ่ · QR บนชื่อล่าง',split:false,paper:'4 × 6 นิ้ว (101.6 × 152.4 มม.)',
+    n:{x:3.3,w:95,h:22,cy:93,max:24},q:{mod:1.75,cx:true,y:37}},
+ b:{w:104.1,h:30,title:'ติดชั้น 104 × 30',sub:'ป้ายยาว · ชื่อซ้าย โซน+QR ขวา',split:true,paper:'104.1 × 30 มม.',
+    n:{x:3,w:72,h:26,cy:14.8,max:23},t:{x:84,w:18,h:11,cy:6.8,max:12.5},q:{mod:.5,x:84.9,y:16.6}},
+ c:{w:40,h:30,title:'40 × 30 มม.',sub:'ป้ายเล็ก · ชื่อ โซน QR',split:true,paper:'40 × 30 มม.',
+    n:{x:1.5,w:28,h:14,cy:13.2,max:10.8},t:{x:28,w:11,h:6,cy:4.3,max:6.6},q:{mod:.5,x:26.5,y:18}}
+};
+const LBL_CSS='.lbl{position:relative;background:#fff;color:#000;font-family:Arial,Helvetica,"Liberation Sans",sans-serif;font-weight:700;overflow:hidden}'
+ +'.lbl .tx{position:absolute;display:flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap}.lbl svg.q{position:absolute;display:block}';
+const st=document.createElement('style');st.textContent=LBL_CSS;document.head.appendChild(st);
+const cv=document.createElement('canvas').getContext('2d');
+const fit=(t,maxW,maxF)=>{cv.font='700 100px Arial,Helvetica,sans-serif';return Math.min(maxF,maxW/Math.max(.5,cv.measureText(t).width/100))};
+const splitName=nm=>{const i=nm.indexOf('-');return i<1||i===nm.length-1?{tag:'',main:nm}:{tag:nm.slice(0,i),main:nm.slice(i+1)}};
+let size='b',items=[],idx=0,agentUp=false;
+try{const s=localStorage.getItem('gv-poslabel-size');if(SIZES[s])size=s;const p=localStorage.getItem('gv-poslabel-printer');if(p)$('printer').value=p;const sp=localStorage.getItem('gv-poslabel-split');if(sp==='0')$('split').checked=false}catch(_){}
+
+function qrSvg(v,S){
+ if(!window.GVQRCode)return'';
+ const q=S.q,o=GVQRCode.create(v,{errorCorrectionLevel:'M'}),n=o.modules.size,d=o.modules.data,m=2,t=n+2*m,sz=t*q.mod;
+ let vx=q.cx?(S.w-n*q.mod)/2:q.x,vy=q.y,l=Math.max(0,Math.min(vx-m*q.mod,S.w-sz)),tp=Math.max(0,Math.min(vy-m*q.mod,S.h-sz)),p='';
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(d[y*n+x])p+='M'+(x+m)+' '+(y+m)+'h1v1h-1z';
+ return`<svg class="q" style="left:${l.toFixed(3)}mm;top:${tp.toFixed(3)}mm" width="${sz}mm" height="${sz}mm" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect width="${t}" height="${t}" fill="#fff"/><path fill="#000" d="${p}"/></svg>`;
+}
+function box(b,text,extra){const f=fit(text,b.w,b.max);return`<div class="tx" style="left:${b.x}mm;top:${(b.cy-b.h/2).toFixed(2)}mm;width:${b.w}mm;height:${b.h}mm;font-size:${f.toFixed(2)}mm">${esc(text)}</div>`}
+function labelHtml(sz,name,split){
+ const S=SIZES[sz],p=split&&S.split?splitName(name):{tag:'',main:name};
+ return`<div class="lbl" style="width:${S.w}mm;height:${S.h}mm">${box(S.n,p.main)}${p.tag?box(S.t,p.tag):''}${qrSvg(name,S)}</div>`;
+}
+const splitOn=()=>SIZES[size].split&&$('split').checked;
+
+function parse(){
+ const seen=new Set(),out=[];let dup=0,bad=[];
+ for(const raw of $('list').value.split(/[\r\n,;\t]+/)){
+  const v=raw.trim().toUpperCase();if(!v)continue;
+  if(seen.has(v)){dup++;continue}seen.add(v);
+  if(!/^[A-Z0-9][A-Z0-9 _/.\-]{0,23}$/.test(v)){bad.push(v);continue}
+  out.push(v);
+ }
+ return{out,dup,bad};
+}
+const msg=(t,c)=>{$('msg').textContent=t||'';$('msg').className='msg'+(c?' '+c:'')};
+function total(){return items.length*Math.max(1,Math.min(50,Math.floor(Number($('copies').value)||1)))}
+function refresh(){
+ const r=parse();items=r.out;if(idx>=items.length)idx=Math.max(0,items.length-1);
+ $('sum').innerHTML=(items.length?`<span class="ok">${items.length} ตำแหน่ง</span>`:'')+(r.dup?`<span class="w">ซ้ำ ${r.dup} (ตัดออก)</span>`:'')+(r.bad.length?`<span class="w">ชื่อไม่ถูกรูปแบบ ${r.bad.length}: ${esc(r.bad.slice(0,3).join(', '))}</span>`:'');
+ $('splitRow').hidden=!SIZES[size].split;
+ const n=total();$('goN').textContent=n;$('go').disabled=$('testBtn').disabled=!items.length||n>5000;
+ if(n>5000)msg('มากเกิน 5,000 ดวง · แบ่งพิมพ์เป็นรอบ','bad');else if(!r.bad.length)msg('');
+ $('paper').textContent='ตั้งกระดาษในไดรเวอร์เป็น '+SIZES[size].paper+' · Scale 100% · ถ้าตำแหน่งเยื้อง ทดสอบ 1 ดวงแล้วปรับที่ไดรเวอร์';
+ drawPrev();
+}
+function drawPrev(){
+ const S=SIZES[size],st=$('stage'),box=$('prevBox');
+ if(!items.length){st.innerHTML='';st.style.cssText='';$('pIdx').textContent='ยังไม่มีตำแหน่ง';return}
+ st.innerHTML=labelHtml(size,items[idx],splitOn());
+ const pw=S.w*3.7795,ph=S.h*3.7795,avail=Math.max(200,box.clientWidth-28),k=Math.min(avail/pw,(size==='a'?460:240)/ph,2.6);
+ st.style.width=pw+'px';st.style.height=ph+'px';st.style.transform='scale('+k+')';st.style.marginBottom=(ph*(k-1))+'px';st.style.marginRight=(pw*(k-1))+'px';
+ st.style.borderRadius=size==='b'?'2mm':'0';
+ $('pIdx').textContent=`ตัวอย่างดวงที่ ${idx+1} / ${items.length}  ·  ${items[idx]}`;
+}
+function drawSizes(){
+ $('sizes').innerHTML=Object.entries(SIZES).map(([k,s])=>`<button type="button" data-s="${k}" class="${k===size?'on':''}" aria-pressed="${k===size}">${s.title}<span>${s.sub}</span></button>`).join('');
+}
+$('sizes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;size=b.dataset.s;try{localStorage.setItem('gv-poslabel-size',size)}catch(_){}drawSizes();refresh()});
+$('list').addEventListener('input',()=>{idx=0;refresh()});
+$('copies').addEventListener('input',refresh);
+$('split').addEventListener('change',()=>{try{localStorage.setItem('gv-poslabel-split',$('split').checked?'1':'0')}catch(_){}refresh()});
+$('printer').addEventListener('change',()=>{try{localStorage.setItem('gv-poslabel-printer',$('printer').value)}catch(_){}});
+$('pPrev').addEventListener('click',()=>{if(items.length){idx=(idx-1+items.length)%items.length;drawPrev()}});
+$('pNext').addEventListener('click',()=>{if(items.length){idx=(idx+1)%items.length;drawPrev()}});
+window.addEventListener('resize',drawPrev);
+$('rAdd').addEventListener('click',()=>{
+ const pre=$('rPre').value.trim().toUpperCase(),a=Math.floor(Number($('rFrom').value)),b=Math.floor(Number($('rTo').value)),dg=Math.max(1,Math.min(6,Math.floor(Number($('rDig').value)||1)));
+ if(!(a>=0&&b>=a))return msg('ช่วงไม่ถูกต้อง · "ถึง" ต้องไม่น้อยกว่า "เริ่มที่"','bad');
+ if(b-a>1999)return msg('ช่วงยาวเกิน 2,000 ตำแหน่ง · แบ่งเป็นหลายช่วง','bad');
+ const rows=[];for(let i=a;i<=b;i++)rows.push(pre+String(i).padStart(dg,'0'));
+ const cur=$('list').value.replace(/\s+$/,'');$('list').value=(cur?cur+'\n':'')+rows.join('\n');idx=0;refresh();msg(`เพิ่มแล้ว ${rows.length} ตำแหน่ง (${rows[0]} … ${rows[rows.length-1]})`,'ok');
+});
+
+async function pingAgent(){try{const up=!!(window.GVAgent&&await GVAgent.ping());if(up!==agentUp||!$('agent').textContent){agentUp=up;$('agent').className='agent'+(up?' up':'');$('agent').textContent=up?'✓ เชื่อมต่อ GV Print Agent แล้ว · ส่งตรงเครื่องพิมพ์ ไม่ผ่านหน้าต่างพิมพ์':'ไม่พบ GV Print Agent · จะใช้หน้าต่างพิมพ์ของเบราว์เซอร์ (ตั้งกระดาษตามด้านล่าง)'}}catch(_){}}
+setInterval(pingAgent,5000);addEventListener('load',()=>{pingAgent();refresh()});
+
+function browserPrint(rows){
+ const S=SIZES[size];
+ $('pgStyle').textContent='@page{size:'+S.w+'mm '+S.h+'mm;margin:0}.pg{width:'+S.w+'mm;height:'+S.h+'mm}';
+ $('printRoot').innerHTML=rows.map(h=>'<div class="pg">'+h+'</div>').join('');
+ document.body.classList.add('printing');
+ const done=()=>{document.body.classList.remove('printing');$('printRoot').innerHTML='';removeEventListener('afterprint',done)};
+ addEventListener('afterprint',done);
+ setTimeout(()=>window.print(),60);
+}
+async function doPrint(test){
+ const copies=Math.max(1,Math.min(50,Math.floor(Number($('copies').value)||1))),S=SIZES[size],sp=splitOn();
+ const list=test?[items[idx]]:items;
+ const rows=[];for(const nm of list){const h=labelHtml(size,nm,sp);for(let i=0;i<(test?1:copies);i++)rows.push(h)}
+ $('go').disabled=$('testBtn').disabled=true;
+ try{
+  if(agentUp){
+   msg('กำลังส่ง '+rows.length+' ดวงไปเครื่องพิมพ์…');
+   const r=await GVAgent.printRows($('printer').value,S.w,S.h,rows,h=>GVAgent.raster(h,LBL_CSS,S.w,S.h),3);
+   if(r.ok){msg('ส่งพิมพ์แล้ว '+rows.length+' ดวง','ok');return}
+   if(r.handled){msg('ส่งไปเครื่องพิมพ์ไม่สำเร็จ: '+(r.error||'ไม่ทราบสาเหตุ'),'bad');return}
+  }
+  browserPrint(rows);msg('เปิดหน้าต่างพิมพ์แล้ว · เลือกเครื่องพิมพ์และกระดาษ '+S.paper,'ok');
+ }catch(e){msg('พิมพ์ไม่สำเร็จ: '+(e&&e.message||e),'bad')}
+ finally{refresh()}
+}
+$('go').addEventListener('click',()=>doPrint(false));
+$('testBtn').addEventListener('click',()=>doPrint(true));
+drawSizes();
+})();
+</script>
+</body></html>
