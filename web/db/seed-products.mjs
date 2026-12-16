@@ -33,8 +33,8 @@ async function main() {
     INSERT INTO products (
       sku, name, brand, category, gtin, model, color, image_url,
       weight_g, length_cm, width_cm, height_cm, product_type, spu,
-      merchant_created_at, needs_review
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+      merchant_created_at, needs_review, qty_per_carton
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
     ON CONFLICT (sku) DO UPDATE SET
       name = EXCLUDED.name,
       brand = EXCLUDED.brand,
@@ -50,7 +50,9 @@ async function main() {
       product_type = EXCLUDED.product_type,
       spu = EXCLUDED.spu,
       merchant_created_at = EXCLUDED.merchant_created_at,
-      needs_review = EXCLUDED.needs_review
+      needs_review = EXCLUDED.needs_review,
+      qty_per_carton = EXCLUDED.qty_per_carton,
+      updated_at = now()
   `;
 
   try {
@@ -64,7 +66,23 @@ async function main() {
     const existing = new Set(existingRows.map((r) => r.sku));
     const willInsert = skus.filter((sku) => !existing.has(sku)).length;
     const willUpdate = skus.length - willInsert;
-    console.log(`Plan: insert ${willInsert}, update ${willUpdate}, total ${skus.length}.`);
+    const missingGtin = products.filter((p) => !p.gtin).length;
+    console.log(`rows_in ${skus.length}`);
+    console.log(`matched ${willUpdate}`);
+    console.log(`to_insert ${willInsert}`);
+    console.log(`to_update ${willUpdate}`);
+    console.log(`skipped 0`);
+    console.log(`null_count gtin ${missingGtin}`);
+    console.log(
+      "sample_diff",
+      skus
+        .filter((sku) => !existing.has(sku))
+        .slice(0, 5)
+        .map((sku) => {
+          const p = products.find((row) => row.sku === sku);
+          return { sku, name: p?.name, brand: p?.brand, gtin: p?.gtin ?? null };
+        }),
+    );
 
     for (const p of products) {
       await client.query(upsert, [
@@ -84,6 +102,7 @@ async function main() {
         p.spu ?? null,
         p.createdAt ?? null,
         p.needsReview ?? [],
+        p.qtyPerCarton ?? null,
       ]);
     }
 

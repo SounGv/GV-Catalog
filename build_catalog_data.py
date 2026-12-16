@@ -13,8 +13,11 @@ from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parent
-SRC_XLSX = ROOT / "SKU_Merchant20260922113856622.xlsx"
-OUT_JSON = ROOT / "web" / "data" / "products.json"
+SRC_XLSX = ROOT / "SKU_Merchant20261123081614197.xlsx"
+OUT_JSONS = (
+    ROOT / "gv_catalog_products.json",
+    ROOT / "web" / "data" / "products.json",
+)
 
 
 def to_float_or_none(v):
@@ -23,6 +26,16 @@ def to_float_or_none(v):
     except (TypeError, ValueError):
         return None
     return f if f > 0 else None
+
+
+def to_int_or_none(v):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    if f <= 0 or not f.is_integer():
+        return None
+    return int(f)
 
 
 def brand_of(sku, name):
@@ -35,27 +48,49 @@ def brand_of(sku, name):
     return "Other"
 
 
+def qty_per_carton_of(col):
+    """Pieces per Carton from BigSeller multi-unit conversion slots 1–5."""
+    for n in range(1, 6):
+        unit = col(f"หน่วยเสริม {n}")
+        if not unit or str(unit).strip().lower() != "carton":
+            continue
+        return to_int_or_none(col(f"กฎการแปลงหน่วย {n}"))
+    return None
+
+
 def main():
+    # read_only=False: this BigSeller export uses inlineStr cells; read_only
+    # collapses them to a single header column and zero data rows.
     wb = openpyxl.load_workbook(SRC_XLSX, read_only=False, data_only=True)
-    ws = wb.worksheets[0]
+    ws = wb["SKU"] if "SKU" in wb.sheetnames else wb.worksheets[0]
     rows = list(ws.iter_rows(values_only=True))
     headers = rows[0]
     idx = {h: i for i, h in enumerate(headers)}
 
     def col(r, name):
-        return r[idx[name]]
+        return r[idx[name]] if name in idx else None
 
     products = []
-    counts = {"total": 0, "missing_gtin": 0, "missing_image": 0, "missing_category": 0, "other_brand": 0}
+    counts = {
+        "total": 0,
+        "missing_gtin": 0,
+        "missing_image": 0,
+        "missing_category": 0,
+        "other_brand": 0,
+        "with_carton": 0,
+    }
 
     for r in rows[1:]:
         sku = col(r, "เลข SKU")
+        if not sku:
+            continue
         name = col(r, "ชื่อ SKU")
         category_raw = col(r, "หมวดหมู่")
         category = None if (not category_raw or category_raw == "ไม่มีหมวดหมู่") else category_raw
         gtin = col(r, "GTIN") or col(r, "บาร์โค้ด 1") or None
         image_url = col(r, "Image URL") or None
         brand = brand_of(sku, name)
+        qty_per_carton = qty_per_carton_of(lambda name, _r=r: col(_r, name))
 
         needs_review = []
         if not gtin:
@@ -68,6 +103,8 @@ def main():
             counts["missing_category"] += 1
         if brand == "Other":
             counts["other_brand"] += 1
+        if qty_per_carton is not None:
+            counts["with_carton"] += 1
 
         products.append({
             "sku": sku,
@@ -85,20 +122,23 @@ def main():
             "productType": col(r, "ประเภทSKU") or None,
             "spu": col(r, "เลข SPU") or None,
             "createdAt": col(r, "เวลาสร้าง") or None,
+            "qtyPerCarton": qty_per_carton,
             "needsReview": needs_review,
         })
         counts["total"] += 1
 
-    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUT_JSON, "w", encoding="utf-8") as f:
-        json.dump(products, f, ensure_ascii=False, indent=2)
+    for out_json in OUT_JSONS:
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_json, "w", encoding="utf-8") as f:
+            json.dump(products, f, ensure_ascii=False, indent=2)
+        print("WROTE", out_json)
 
     print("TOTAL", counts["total"])
     print("MISSING_GTIN", counts["missing_gtin"])
     print("MISSING_IMAGE", counts["missing_image"])
     print("MISSING_CATEGORY", counts["missing_category"])
     print("OTHER_BRAND", counts["other_brand"])
-    print("WROTE", OUT_JSON)
+    print("WITH_CARTON", counts["with_carton"])
 
 
 if __name__ == "__main__":
