@@ -67,6 +67,7 @@ const RECEIVING_TOOLS = [
 const WAREHOUSE_TOOLS = [
   { href: "/tools/po-trace/index.html", label: "หยิบของก่อน (ไม่ผ่าน Wave)", external: true },
   { href: "/pack", label: "ยิงสแกนลงลัง", external: false },
+  { href: "/tools/position-label/index.html", label: "พิมพ์ป้ายตำแหน่ง (ติดชั้น / ติดพื้น)", external: true },
 ];
 
 function Chevron({ open }: { open: boolean }) {
