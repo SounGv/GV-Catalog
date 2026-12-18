@@ -45,7 +45,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
 <link rel="stylesheet" href="../shared/gv-header.css"></head>
 <body>
 <a class="back" href="/">&lsaquo; กลับหน้าหลัก</a>
-<header class="app-header"><img src="../sticker-print/logo.jpeg" alt="Gadget Villa"><div><h1>พิมพ์ป้ายตำแหน่งคลัง</h1><span>ชื่อตำแหน่ง + QR · 3 ไซส์</span></div></header>
+<header class="app-header"><img src="../sticker-print/logo.jpeg" alt="Gadget Villa"><div><h1>พิมพ์ป้ายตำแหน่งคลัง</h1><span>ชื่อตำแหน่ง + QR · 4 ไซส์</span></div></header>
 <main class="one">
  <section class="card"><div class="steps"><b>1</b> เลือกไซส์ป้าย</div>
   <div class="sizes" id="sizes" role="group" aria-label="ไซส์ป้าย"></div>
@@ -65,6 +65,7 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
   <div class="sum" id="sum"></div><p class="msg" id="msg" role="status"></p>
  </section>
  <section class="card"><div class="steps"><b>3</b> ตรวจตัวอย่างแล้วพิมพ์</div>
+  <div class="row" id="sideRow" hidden style="grid-template-columns:1fr 1fr"><label class="chk"><input type="radio" name="side" value="L" checked>ฝั่งซ้ายทางเดิน (ลูกศรชี้ซ้าย)</label><label class="chk"><input type="radio" name="side" value="R">ฝั่งขวาทางเดิน (ลูกศรชี้ขวา)</label></div>
   <label class="chk" id="splitRow"><input type="checkbox" id="split" checked>แยกโซนไว้มุมขวาบน (3B-01-11 → ชื่อ 01-11 + โซน 3B)</label>
   <div class="row" style="grid-template-columns:1fr 1fr">
    <label class="fld">ดวงต่อตำแหน่ง<input id="copies" type="number" inputmode="numeric" min="1" max="50" value="1"></label>
@@ -91,8 +92,19 @@ const SIZES={
  b:{w:104.1,h:30,title:'ติดชั้น 104 × 30',sub:'ป้ายยาว · ชื่อซ้าย โซน+QR ขวา',split:true,paper:'104.1 × 30 มม.',
     n:{x:3,w:72,h:26,cy:14.8,max:23},t:{x:84,w:18,h:11,cy:6.8,max:12.5},q:{mod:.5,x:84.9,y:16.6}},
  c:{w:40,h:30,title:'40 × 30 มม.',sub:'ป้ายเล็ก · ชื่อ โซน QR',split:true,paper:'40 × 30 มม.',
-    n:{x:1.5,w:28,h:14,cy:13.2,max:10.8},t:{x:28,w:11,h:6,cy:4.3,max:6.6},q:{mod:.5,x:26.5,y:18}}
+    n:{x:1.5,w:28,h:14,cy:13.2,max:10.8},t:{x:28,w:11,h:6,cy:4.3,max:6.6},q:{mod:.5,x:26.5,y:18}},
+ f:{w:152.4,h:101.6,title:'ติดพื้น 4 × 6 นิ้ว แนวนอน',sub:'ชื่อใหญ่หมุนข้างหันเข้าทางเดิน · QR · ลูกศร',split:false,floor:true,paper:'4 × 6 นิ้ว ป้อนแนวตั้ง (101.6 × 152.4 มม.) · ระบบหมุนภาพให้ตอนพิมพ์'}
 };
+let side='L';
+function floorHtml(name,sd){
+ const S=SIZES.f,W=S.w,H=S.h,L=sd!=='R',bw=H-8,bh=46,bcx=L?23:W-23,bf=fit(name,bw,40),sw=84,sx=L?W-6-sw:6,sf=fit(name,sw,20),ax=L?62:W-62-46,
+  q=Object.assign({mod:1.5,y:60},L?{right:8}:{x:8});
+ return`<div class="lbl" style="width:${W}mm;height:${H}mm">`
+  +`<div class="tx" style="left:${(bcx-bw/2).toFixed(2)}mm;top:${(H/2-bh/2).toFixed(2)}mm;width:${bw}mm;height:${bh}mm;font-size:${bf.toFixed(2)}mm;transform:rotate(${L?-90:90}deg)">${esc(name)}</div>`
+  +`<div class="tx" style="left:${sx}mm;top:6mm;width:${sw}mm;height:22mm;font-size:${sf.toFixed(2)}mm;justify-content:${L?'flex-end':'flex-start'}">${esc(name)}</div>`
+  +`<svg class="q" style="left:${ax}mm;top:67mm" width="46mm" height="15mm" viewBox="0 0 46 15" xmlns="http://www.w3.org/2000/svg"><polygon points="1,7.5 15,1 15,5 45,5 45,10 15,10 15,14" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="miter"${L?'':' transform="translate(46 0) scale(-1 1)"'}/></svg>`
+  +qrSvg(name,{w:W,h:H,q})+`</div>`;
+}
 const LBL_CSS='.lbl{position:relative;background:#fff;color:#000;font-family:Arial,Helvetica,"Liberation Sans",sans-serif;font-weight:700;overflow:hidden}'
  +'.lbl .tx{position:absolute;display:flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap}.lbl svg.q{position:absolute;display:block}';
 const st=document.createElement('style');st.textContent=LBL_CSS;document.head.appendChild(st);
@@ -105,13 +117,14 @@ try{const s=localStorage.getItem('gv-poslabel-size');if(SIZES[s])size=s;const p=
 function qrSvg(v,S){
  if(!window.GVQRCode)return'';
  const q=S.q,o=GVQRCode.create(v,{errorCorrectionLevel:'M'}),n=o.modules.size,d=o.modules.data,m=2,t=n+2*m,sz=t*q.mod;
- let vx=q.cx?(S.w-n*q.mod)/2:q.x,vy=q.y,l=Math.max(0,Math.min(vx-m*q.mod,S.w-sz)),tp=Math.max(0,Math.min(vy-m*q.mod,S.h-sz)),p='';
+ let vx=q.cx?(S.w-n*q.mod)/2:q.right!=null?S.w-q.right-n*q.mod:q.x,vy=q.y,l=Math.max(0,Math.min(vx-m*q.mod,S.w-sz)),tp=Math.max(0,Math.min(vy-m*q.mod,S.h-sz)),p='';
  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(d[y*n+x])p+='M'+(x+m)+' '+(y+m)+'h1v1h-1z';
  return`<svg class="q" style="left:${l.toFixed(3)}mm;top:${tp.toFixed(3)}mm" width="${sz}mm" height="${sz}mm" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><rect width="${t}" height="${t}" fill="#fff"/><path fill="#000" d="${p}"/></svg>`;
 }
 function box(b,text,extra){const f=fit(text,b.w,b.max);return`<div class="tx" style="left:${b.x}mm;top:${(b.cy-b.h/2).toFixed(2)}mm;width:${b.w}mm;height:${b.h}mm;font-size:${f.toFixed(2)}mm">${esc(text)}</div>`}
 function labelHtml(sz,name,split){
- const S=SIZES[sz],p=split&&S.split?splitName(name):{tag:'',main:name};
+ const S=SIZES[sz];if(S.floor)return floorHtml(name,side);
+ const p=split&&S.split?splitName(name):{tag:'',main:name};
  return`<div class="lbl" style="width:${S.w}mm;height:${S.h}mm">${box(S.n,p.main)}${p.tag?box(S.t,p.tag):''}${qrSvg(name,S)}</div>`;
 }
 const splitOn=()=>SIZES[size].split&&$('split').checked;
@@ -131,7 +144,7 @@ function total(){return items.length*Math.max(1,Math.min(50,Math.floor(Number($(
 function refresh(){
  const r=parse();items=r.out;if(idx>=items.length)idx=Math.max(0,items.length-1);
  $('sum').innerHTML=(items.length?`<span class="ok">${items.length} ตำแหน่ง</span>`:'')+(r.dup?`<span class="w">ซ้ำ ${r.dup} (ตัดออก)</span>`:'')+(r.bad.length?`<span class="w">ชื่อไม่ถูกรูปแบบ ${r.bad.length}: ${esc(r.bad.slice(0,3).join(', '))}</span>`:'');
- $('splitRow').hidden=!SIZES[size].split;
+ $('splitRow').hidden=!SIZES[size].split;$('sideRow').hidden=!SIZES[size].floor;
  const n=total();$('goN').textContent=n;$('go').disabled=$('testBtn').disabled=!items.length||n>5000;
  if(n>5000)msg('มากเกิน 5,000 ดวง · แบ่งพิมพ์เป็นรอบ','bad');else if(!r.bad.length)msg('');
  $('paper').textContent='ตั้งกระดาษในไดรเวอร์เป็น '+SIZES[size].paper+' · Scale 100% · ถ้าตำแหน่งเยื้อง ทดสอบ 1 ดวงแล้วปรับที่ไดรเวอร์';
@@ -152,6 +165,12 @@ function drawSizes(){
 $('sizes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;size=b.dataset.s;try{localStorage.setItem('gv-poslabel-size',size)}catch(_){}drawSizes();refresh()});
 $('list').addEventListener('input',()=>{idx=0;refresh()});
 $('copies').addEventListener('input',refresh);
+document.querySelectorAll('input[name=side]').forEach(r=>r.addEventListener('change',()=>{side=r.value;try{localStorage.setItem('gv-poslabel-side',side)}catch(_){}refresh()}));
+try{const sd=localStorage.getItem('gv-poslabel-side');if(sd==='L'||sd==='R'){side=sd;document.querySelector('input[name=side][value='+sd+']').checked=true}}catch(_){}
+try{const u=new URLSearchParams(location.search),us=u.get('size'),un=u.get('n'),ud=(u.get('side')||'').toUpperCase();
+ if(us&&SIZES[us]){size=us;try{localStorage.setItem('gv-poslabel-size',size)}catch(_){}}
+ if(ud==='L'||ud==='R'){side=ud;document.querySelector('input[name=side][value='+ud+']').checked=true}
+ if(un)$('list').value=un.split(',').map(s=>s.trim()).filter(Boolean).join('\n')}catch(_){}
 $('split').addEventListener('change',()=>{try{localStorage.setItem('gv-poslabel-split',$('split').checked?'1':'0')}catch(_){}refresh()});
 $('printer').addEventListener('change',()=>{try{localStorage.setItem('gv-poslabel-printer',$('printer').value)}catch(_){}});
 $('pPrev').addEventListener('click',()=>{if(items.length){idx=(idx-1+items.length)%items.length;drawPrev()}});
@@ -168,9 +187,12 @@ $('rAdd').addEventListener('click',()=>{
 async function pingAgent(){try{const up=!!(window.GVAgent&&await GVAgent.ping());if(up!==agentUp||!$('agent').textContent){agentUp=up;$('agent').className='agent'+(up?' up':'');$('agent').textContent=up?'✓ เชื่อมต่อ GV Print Agent แล้ว · ส่งตรงเครื่องพิมพ์ ไม่ผ่านหน้าต่างพิมพ์':'ไม่พบ GV Print Agent · จะใช้หน้าต่างพิมพ์ของเบราว์เซอร์ (ตั้งกระดาษตามด้านล่าง)'}}catch(_){}}
 setInterval(pingAgent,5000);addEventListener('load',()=>{pingAgent();refresh()});
 
+// Floor sticker is landscape on screen, but the 4x6 roll feeds portrait (printer head is ~108 mm wide): turn it 90 degrees at print time
+const feedOf=S=>S.floor?{w:S.h,h:S.w}:{w:S.w,h:S.h};
+const feedWrap=(S,h)=>S.floor?`<div class="lbl" style="width:${S.h}mm;height:${S.w}mm"><div style="position:absolute;left:0;top:0;width:${S.w}mm;height:${S.h}mm;transform-origin:0 0;transform:translate(${S.h}mm,0) rotate(90deg)">${h}</div></div>`:h;
 function browserPrint(rows){
- const S=SIZES[size];
- $('pgStyle').textContent='@page{size:'+S.w+'mm '+S.h+'mm;margin:0}.pg{width:'+S.w+'mm;height:'+S.h+'mm}';
+ const S=SIZES[size],F=feedOf(S);
+ $('pgStyle').textContent='@page{size:'+F.w+'mm '+F.h+'mm;margin:0}.pg{width:'+F.w+'mm;height:'+F.h+'mm}';
  $('printRoot').innerHTML=rows.map(h=>'<div class="pg">'+h+'</div>').join('');
  document.body.classList.add('printing');
  const done=()=>{document.body.classList.remove('printing');$('printRoot').innerHTML='';removeEventListener('afterprint',done)};
@@ -180,12 +202,12 @@ function browserPrint(rows){
 async function doPrint(test){
  const copies=Math.max(1,Math.min(50,Math.floor(Number($('copies').value)||1))),S=SIZES[size],sp=splitOn();
  const list=test?[items[idx]]:items;
- const rows=[];for(const nm of list){const h=labelHtml(size,nm,sp);for(let i=0;i<(test?1:copies);i++)rows.push(h)}
+ const rows=[];for(const nm of list){const h=feedWrap(S,labelHtml(size,nm,sp));for(let i=0;i<(test?1:copies);i++)rows.push(h)}
  $('go').disabled=$('testBtn').disabled=true;
  try{
   if(agentUp){
    msg('กำลังส่ง '+rows.length+' ดวงไปเครื่องพิมพ์…');
-   const r=await GVAgent.printRows($('printer').value,S.w,S.h,rows,h=>GVAgent.raster(h,LBL_CSS,S.w,S.h),3);
+   const r=await GVAgent.printRows($('printer').value,feedOf(S).w,feedOf(S).h,rows,h=>GVAgent.raster(h,LBL_CSS,feedOf(S).w,feedOf(S).h),3);
    if(r.ok){msg('ส่งพิมพ์แล้ว '+rows.length+' ดวง','ok');return}
    if(r.handled){msg('ส่งไปเครื่องพิมพ์ไม่สำเร็จ: '+(r.error||'ไม่ทราบสาเหตุ'),'bad');return}
   }
