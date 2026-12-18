@@ -53,6 +53,12 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
  <section class="card"><div class="steps"><b>2</b> ใส่ชื่อตำแหน่ง</div>
   <textarea id="list" spellcheck="false" autocomplete="off" aria-label="ชื่อตำแหน่ง บรรทัดละ 1 ตำแหน่ง" placeholder="บรรทัดละ 1 ตำแหน่ง (วางจาก Excel ได้)&#10;3B-01-11&#10;3B-01-12&#10;CW-001"></textarea>
   <p class="hint">QR ในป้ายเก็บชื่อตำแหน่งเต็ม เช่น 3B-01-11 ตรงกับชื่อตำแหน่งใน BigSeller</p>
+  <div class="row" style="grid-template-columns:1fr 1fr auto;align-items:end;margin-top:10px">
+   <label class="fld">เริ่มที่ (ชื่อเต็ม)<input id="aFrom" placeholder="01U-10-01" autocomplete="off" spellcheck="false"></label>
+   <label class="fld">ถึง (ชื่อเต็ม)<input id="aTo" placeholder="01U-10-10" autocomplete="off" spellcheck="false"></label>
+   <button type="button" class="ghost" id="aAdd" style="min-height:44px">+ เพิ่มช่วง</button>
+  </div>
+  <p class="hint">ใส่ชื่อแรกกับชื่อสุดท้าย ระบบรันเลขท้ายให้เอง เช่น 01U-10-01 ถึง 01U-10-10 ได้ 10 ตำแหน่ง</p>
   <details><summary>สร้างเป็นช่วง (เช่น 3B-01-01 ถึง 3B-01-20)</summary>
    <div class="row">
     <label class="fld">ข้างหน้า<input id="rPre" placeholder="3B-01-" autocomplete="off"></label>
@@ -97,12 +103,14 @@ const SIZES={
 };
 let side='L';
 function floorHtml(name,sd){
- const S=SIZES.f,W=S.w,H=S.h,L=sd!=='R',bw=H-8,bh=46,bcx=L?23:W-23,bf=fit(name,bw,40),sw=84,sx=L?W-6-sw:6,sf=fit(name,sw,20),ax=L?62:W-62-46,
-  q=Object.assign({mod:1.5,y:60},L?{right:8}:{x:8});
+ // margins: 8 mm all round; big name strip 32 mm wide with 12 mm clear at both ends; small name + hairline on top; arrow centred on the QR
+ const S=SIZES.f,W=S.w,H=S.h,L=sd!=='R',M=8,bw=H-24,bh=32,bcx=L?M+16:W-M-16,ref=items.reduce((m,v)=>v.length>m.length?v:m,name),bf=fit(ref,bw,30),cx0=L?50:M,cw=W-50-M,sf=fit(ref,cw,15),ax=L?cx0+2:cx0+cw-2-46,
+  q=Object.assign({mod:1.5,y:H-M-31.5},L?{right:M}:{x:M}),qc=H-M-31.5/2;
  return`<div class="lbl" style="width:${W}mm;height:${H}mm">`
   +`<div class="tx" style="left:${(bcx-bw/2).toFixed(2)}mm;top:${(H/2-bh/2).toFixed(2)}mm;width:${bw}mm;height:${bh}mm;font-size:${bf.toFixed(2)}mm;transform:rotate(${L?-90:90}deg)">${esc(name)}</div>`
-  +`<div class="tx" style="left:${sx}mm;top:6mm;width:${sw}mm;height:22mm;font-size:${sf.toFixed(2)}mm;justify-content:${L?'flex-end':'flex-start'}">${esc(name)}</div>`
-  +`<svg class="q" style="left:${ax}mm;top:67mm" width="46mm" height="15mm" viewBox="0 0 46 15" xmlns="http://www.w3.org/2000/svg"><polygon points="1,7.5 15,1 15,5 45,5 45,10 15,10 15,14" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="miter"${L?'':' transform="translate(46 0) scale(-1 1)"'}/></svg>`
+  +`<div class="tx" style="left:${cx0}mm;top:${M}mm;width:${cw}mm;height:17mm;font-size:${sf.toFixed(2)}mm;justify-content:${L?'flex-end':'flex-start'}">${esc(name)}</div>`
+  +`<div style="position:absolute;left:${cx0}mm;top:${M+20}mm;width:${cw}mm;height:.8mm;background:#000"></div>`
+  +`<svg class="q" style="left:${ax}mm;top:${(qc-7.5).toFixed(2)}mm" width="46mm" height="15mm" viewBox="0 0 46 15" xmlns="http://www.w3.org/2000/svg"><polygon points="1,7.5 15,1 15,5 45,5 45,10 15,10 15,14" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="miter"${L?'':' transform="translate(46 0) scale(-1 1)"'}/></svg>`
   +qrSvg(name,{w:W,h:H,q})+`</div>`;
 }
 const LBL_CSS='.lbl{position:relative;background:#fff;color:#000;font-family:Arial,Helvetica,"Liberation Sans",sans-serif;font-weight:700;overflow:hidden}'
@@ -176,6 +184,17 @@ $('printer').addEventListener('change',()=>{try{localStorage.setItem('gv-poslabe
 $('pPrev').addEventListener('click',()=>{if(items.length){idx=(idx-1+items.length)%items.length;drawPrev()}});
 $('pNext').addEventListener('click',()=>{if(items.length){idx=(idx+1)%items.length;drawPrev()}});
 window.addEventListener('resize',drawPrev);
+function addAutoRange(){
+ const A=$('aFrom').value.trim().toUpperCase(),B=$('aTo').value.trim().toUpperCase(),ma=A.match(/^(.*?)(\d+)$/),mb=B.match(/^(.*?)(\d+)$/);
+ if(!ma||!mb)return msg('ชื่อต้องลงท้ายด้วยตัวเลข เช่น 01U-10-01','bad');
+ if(ma[1]!==mb[1])return msg('ส่วนหน้าของชื่อต้องเหมือนกัน (เช่น 01U-10- ทั้งคู่) · ถ้าคนละชั้นให้เพิ่มทีละช่วง','bad');
+ let a=parseInt(ma[2],10),b=parseInt(mb[2],10);if(b<a){const t=a;a=b;b=t}
+ if(b-a>1999)return msg('ช่วงยาวเกิน 2,000 ตำแหน่ง · แบ่งเป็นหลายช่วง','bad');
+ const dg=Math.max(ma[2].length,mb[2].length),rows=[];for(let i=a;i<=b;i++)rows.push(ma[1]+String(i).padStart(dg,'0'));
+ const cur=$('list').value.replace(/\s+$/,'');$('list').value=(cur?cur+'\n':'')+rows.join('\n');idx=0;refresh();msg(`เพิ่มแล้ว ${rows.length} ตำแหน่ง (${rows[0]} … ${rows[rows.length-1]})`,'ok');
+}
+$('aAdd').addEventListener('click',addAutoRange);
+['aFrom','aTo'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addAutoRange()}}));
 $('rAdd').addEventListener('click',()=>{
  const pre=$('rPre').value.trim().toUpperCase(),a=Math.floor(Number($('rFrom').value)),b=Math.floor(Number($('rTo').value)),dg=Math.max(1,Math.min(6,Math.floor(Number($('rDig').value)||1)));
  if(!(a>=0&&b>=a))return msg('ช่วงไม่ถูกต้อง · "ถึง" ต้องไม่น้อยกว่า "เริ่มที่"','bad');
