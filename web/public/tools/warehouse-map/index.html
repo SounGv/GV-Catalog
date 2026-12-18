@@ -269,6 +269,7 @@ dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
     <button type="button" class="btn" id="syncBtn">ซิงค์สต็อกจาก BigSeller</button>
     <button type="button" class="btn" id="uploadBtn">อัปไฟล์สต็อกตำแหน่ง</button>
     <button type="button" class="btn" id="exportBtn">ส่งออกรายการช่อง (.xlsx)</button>
+    <a class="btn" id="labelBtn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="/tools/position-label/index.html" target="_blank" rel="noopener">พิมพ์ป้ายตำแหน่ง</a>
   </div>
 </div>
 <main>
@@ -1593,7 +1594,7 @@ function renderSel() {
       + `<div class="hint">${esc(it.name)}</div>${invBox(it, l)}<button type="button" class="btn sm" data-out="${esc(it.sku)}">เอา SKU นี้ออกจากช่องนี้</button></div>`).join('')}</div>`
     : '<div class="hint" style="margin-top:6px">ช่องนี้ยังไม่มี SKU ในไฟล์สต็อก (ยังไม่ผูก SKU หรือยังไม่สร้างตำแหน่งใน BigSeller)</div>')
     + assignBox(s)
-    + (() => { const shelf = /^(3B|CW|CB|CR|CY|CE)-/i.test(s.code); return `<div style="margin-top:8px"><a class="btn sm" href="/tools/position-label/index.html?size=${shelf ? 'b' : 'f'}&n=${encodeURIComponent(s.code)}" target="_blank" rel="noopener">${shelf ? 'พิมพ์ป้ายติดชั้น' : 'พิมพ์สติกเกอร์ติดพื้น'}</a></div>`; })()
+    + (() => { const shelf = /^(3B|CW|CB|CR|CY|CE)-/i.test(s.code); return `<div style="margin-top:8px"><a class="btn sm" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" href="/tools/position-label/index.html?size=${shelf ? 'b' : 'f'}&n=${encodeURIComponent(s.code)}" target="_blank" rel="noopener">${shelf ? 'พิมพ์ป้ายติดชั้น' : 'พิมพ์สติกเกอร์ติดพื้น'}</a></div>`; })()
     + `<div class="edit"><b>ใส่ SKU ที่ช่องนี้</b>
       <input type="text" id="editSku" placeholder="SKU เช่น 45091HC" aria-label="SKU ที่จะใส่ช่อง ${esc(s.code)}" autocomplete="off">
       <label><input type="radio" name="editMode" value="move" checked> ย้ายมาที่นี่ (แทนตำแหน่งเดิมของ SKU)</label>
