@@ -358,12 +358,14 @@
    // White space all round (4.5 mm sides, 4 mm top/bottom; more on the big sticker) keeps the text inside when the paper sits
    // a little off, and Arial Bold instead of Arial Black keeps the letters readable.
    const mx=big?7:4.5,my=big?6:4,lines=nameLines(String(it.model||'').trim(),(p.dieW-mx*2)*Math.min(1.15,Math.max(1,tS))*PX,p.dieH-my*2,(big?18:10)*tS,big?10:6);
-   return wrap('st-tx',cl(p.txX,4),cl(p.txY,3),`<div class="st-line" style="font-weight:700;font-size:${lines.size.toFixed(2)}pt;line-height:1.1;white-space:nowrap">${lines.rows.map(r=>`<span style="display:block;font-size:${lines.size.toFixed(2)}pt">${esc(r)}</span>`).join('')}</div>`);
+   // moved by hand (nudge pad / dragging): anywhere on the label, but never over its edge
+   const roomX=Math.max(0,(p.dieW-lines.w/PX)/2-.5),roomY=Math.max(0,(p.dieH-lines.rows.length*lines.size*1.1*pt)/2-.5);
+   return wrap('st-tx',cl(p.txX,roomX),cl(p.txY,roomY),`<div class="st-line" style="font-weight:700;font-size:${lines.size.toFixed(2)}pt;line-height:1.1;white-space:nowrap">${lines.rows.map(r=>`<span style="display:block;font-size:${lines.size.toFixed(2)}pt">${esc(r)}</span>`).join('')}</div>`);
   }
   function nameLines(txt,maxPx,availMm,maxPt,minPt){
    const pt=.3528,toks=[];
    for(const w of txt.split(/\s+/).filter(Boolean)){const parts=w.split(/(?<=-)/);parts.forEach((s,i)=>toks.push({s,sp:i===parts.length-1}))}
-   if(!toks.length)return{size:maxPt,rows:['']};
+   if(!toks.length)return{size:maxPt,rows:[''],w:0};
    const probe=document.createElement('span');probe.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre;font-family:Arial,sans-serif;font-weight:700;font-size:10pt';document.body.append(probe);
    const W=t=>{probe.textContent=t;return probe.getBoundingClientRect().width||1};
    const join=(a,b)=>toks.slice(a,b).map((t,i,arr)=>t.s+(t.sp&&i<arr.length-1?' ':'')).join('').trim();
@@ -378,6 +380,7 @@
      if(!best||size>best.size*(n>best.rows.length?1.08:1))best={size,rows}; // another line only when it makes the letters clearly bigger
     }
    }
+   best.w=Math.max(...best.rows.map(W))*best.size/10; // px
    probe.remove();
    return best;
   }
@@ -443,7 +446,7 @@
    const total=items.filter(x=>x.pick&&x.qty>0).reduce((a,x)=>a+x.qty,0);
    if(!total)return;
    if(total>20000){alert('จำนวนเกิน 20,000 ดวง กรุณาแบ่งพิมพ์');return}
-   if(design==='factory'&&prn==='tsc'){agentPrint(test).then(ok=>{if(ok)return;if(confirm('ยังไม่ได้เปิดโปรแกรมพิมพ์ (GV-Print.bat) บนคอมนี้\n\nพิมพ์ผ่านหน้าต่างพิมพ์ของเบราว์เซอร์ ข้อความอาจเลื่อนไม่ตรงดวง\n\nกด ยกเลิก แล้วเปิด GV-Print.bat ก่อน (แนะนำ) หรือกด ตกลง เพื่อพิมพ์ต่อ'))browserPrint(test)});return}
+   if(design==='factory'&&prn==='tsc'){agentPrint(test).then(ok=>{if(!ok)browserPrint(test)});return}
    browserPrint(test);
   }
   // Direct printing through the GV print agent (print-agent/ on the computer the printer is plugged into): the exact sticker
