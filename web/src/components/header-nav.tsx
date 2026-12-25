@@ -44,6 +44,7 @@ const STATIC_TOOLS = [
   { href: "/tools/com-7/index.html", label: "ตรวจบาร์โค้ด PO Com7" },
   { href: "/tools/box-label/label_print_edit.html", label: "พิมพ์ใบแปะกล่อง" },
   { href: "/tools/carton-note/index.html", label: "ใบแปะลัง · ข้อความ (ส่งที่ / เข้างาน)" },
+  { href: "/tools/print-agent/index.html", label: "ดาวน์โหลดโปรแกรมพิมพ์ (TSC TE210)" },
 ];
 
 /** Shipping (จัดส่ง) tools — forms handed to the carrier; its own menu. */
