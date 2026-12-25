@@ -355,14 +355,16 @@
    }
    // name only = the typed model / text alone in big bold letters (e.g. "FAN-HES-FT20-GEAR5"). Auto fit: a long text is
    // broken into 1-3 lines (after a dash or at a space) so the letters stay as big as possible, and never leaves the label.
-   const lines=nameLines(String(it.model||'').trim(),inW*PX*.94,p.dieH-pad*2-.6,(big?28:16)*tS);
-   return wrap('st-tx',cl(p.txX,4),cl(p.txY,3),`<div class="st-line" style="font-weight:900;font-size:${lines.size.toFixed(2)}pt;line-height:1.1;white-space:nowrap">${lines.rows.map(r=>`<span style="display:block;font-size:${lines.size.toFixed(2)}pt">${esc(r)}</span>`).join('')}</div>`);
+   // White space all round (3 mm sides, 3.5 mm top/bottom; more on the big sticker) keeps the text inside when the paper sits
+   // a little off, and Arial Bold instead of Arial Black keeps the letters readable.
+   const mx=big?5:3,my=big?5:3.5,lines=nameLines(String(it.model||'').trim(),(p.dieW-mx*2)*Math.min(1.15,Math.max(1,tS))*PX,p.dieH-my*2,(big?22:12)*tS);
+   return wrap('st-tx',cl(p.txX,4),cl(p.txY,3),`<div class="st-line" style="font-weight:700;font-size:${lines.size.toFixed(2)}pt;line-height:1.1;white-space:nowrap">${lines.rows.map(r=>`<span style="display:block;font-size:${lines.size.toFixed(2)}pt">${esc(r)}</span>`).join('')}</div>`);
   }
   function nameLines(txt,maxPx,availMm,maxPt){
    const pt=.3528,toks=[];
    for(const w of txt.split(/\s+/).filter(Boolean)){const parts=w.split(/(?<=-)/);parts.forEach((s,i)=>toks.push({s,sp:i===parts.length-1}))}
    if(!toks.length)return{size:maxPt,rows:['']};
-   const probe=document.createElement('span');probe.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre;font-family:Arial,sans-serif;font-weight:900;font-size:10pt';document.body.append(probe);
+   const probe=document.createElement('span');probe.style.cssText='position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre;font-family:Arial,sans-serif;font-weight:700;font-size:10pt';document.body.append(probe);
    const W=t=>{probe.textContent=t;return probe.getBoundingClientRect().width||1};
    const join=(a,b)=>toks.slice(a,b).map((t,i,arr)=>t.s+(t.sp&&i<arr.length-1?' ':'')).join('').trim();
    let best=null;
@@ -440,18 +442,30 @@
    const total=items.filter(x=>x.pick&&x.qty>0).reduce((a,x)=>a+x.qty,0);
    if(!total)return;
    if(total>20000){alert('จำนวนเกิน 20,000 ดวง กรุณาแบ่งพิมพ์');return}
-   if(design==='factory'&&prn==='tsc'){agentPrint(test).then(ok=>{if(!ok)browserPrint(test)});return}
+   if(design==='factory'&&prn==='tsc'){agentPrint(test).then(ok=>{if(ok)return;if(confirm('ยังไม่ได้เปิดโปรแกรมพิมพ์ (GV-Print.bat) บนคอมนี้\n\nพิมพ์ผ่านหน้าต่างพิมพ์ของเบราว์เซอร์ ข้อความอาจเลื่อนไม่ตรงดวง\n\nกด ยกเลิก แล้วเปิด GV-Print.bat ก่อน (แนะนำ) หรือกด ตกลง เพื่อพิมพ์ต่อ'))browserPrint(test)});return}
    browserPrint(test);
   }
   // Direct printing through the GV print agent (print-agent/ on the computer the printer is plugged into): the exact sticker
   // size is sent to the printer itself, so no paper size is picked in Chrome or the driver. Returns false when the agent is not running.
   const AGENT_PRINTERS={tsc:'TSC TE210'};
   const say=(ok,msg)=>host.dispatchEvent(new CustomEvent('gv-print',{detail:{ok,msg}}));
+  // gap between rows on the roll: 3-across = 22 mm pitch (20 mm die + 2 mm gap, the AIS roll), 2-across = 3 mm
+  const agentGap=p=>num('pitch',0,6)||(p.cols===2?3:2);
+  // "ตั้งแนวสติกเกอร์ใหม่": the printer measures the label length and gap again; feeds a few empty rows, prints nothing
+  async function calibrate(){
+   try{
+    const v=await fetch('http://127.0.0.1:9101/ping',{signal:AbortSignal.timeout(1500)}).then(r=>r.json()).catch(()=>null);
+    if(!v){say(false,'ยังไม่ได้เปิดโปรแกรมพิมพ์ (GV-Print.bat) บนคอมนี้');return}
+    if(!(v.version>=2)){say(false,'โปรแกรมพิมพ์บนคอมนี้เป็นตัวเก่า ดาวน์โหลดตัวใหม่แล้วเปิดอีกครั้ง');return}
+    const p=profile(),r=await window.GVAgent.printRows(AGENT_PRINTERS.tsc,p.pageW,p.dieH,[],null,agentGap(p),true);
+    say(r.ok,r.ok?'สั่งตั้งแนวแล้ว · รอสติกเกอร์เปล่าเลื่อนออกมาจนหยุด แล้วค่อยพิมพ์':r.error||'ตั้งแนวไม่สำเร็จ');
+   }catch(e){say(false,'ตั้งแนวไม่สำเร็จ: '+e.message)}
+  }
   async function agentPrint(test){
    const A=window.GVAgent;if(!A||!await A.ping())return false;
    try{
     const {p,out}=rows(test),pr=AGENT_PRINTERS[prn];
-    const r=await A.printRows(pr,p.pageW,p.dieH,out.map(x=>rowHtml({...p,rowPitch:p.dieH},x)),html=>A.raster(html,CSS+'.st-row{margin:0!important}.st-label{outline:0!important}',p.pageW,p.dieH));
+    const r=await A.printRows(pr,p.pageW,p.dieH,out.map(x=>rowHtml({...p,rowPitch:p.dieH},x)),html=>A.raster(html,CSS+'.st-row{margin:0!important}.st-label{outline:0!important}',p.pageW,p.dieH),agentGap(p));
     if(r.ok)say(true,`ส่งไปที่ ${pr} แล้ว · ${out.length} แถว (${p.pageW} × ${p.dieH} มม.)`);else say(false,r.error||'ส่งไปเครื่องพิมพ์ไม่สำเร็จ');
     return r.handled
    }catch(e){say(false,'พิมพ์ผ่านโปรแกรมพิมพ์ไม่สำเร็จ: '+e.message);return true}
@@ -482,7 +496,7 @@
    else if(act==='print')print(false);
    else if(act==='test')print(true);
   });
-  return{locked:()=>locked,setLocked:b=>{b=!!b;if(b===locked)return;if(!locked&&perSize)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}locked=b;write(KEY+'locked',b?'1':'0');sizeVals();save()},printer:()=>prn,setPrinter:p=>{p=PRNS.includes(p)?p:'birch';if(p===prn)return;if(perSize&&!locked)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}prn=p;write(KEY+'printer',p);sizeVals();save()},update,reset:()=>kept.clear(),paper:()=>{const q=profile();return{w:q.pageW,h:q.rowPitch}}}; // the page one printed row uses, in mm
+  return{calibrate,locked:()=>locked,setLocked:b=>{b=!!b;if(b===locked)return;if(!locked&&perSize)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}locked=b;write(KEY+'locked',b?'1':'0');sizeVals();save()},printer:()=>prn,setPrinter:p=>{p=PRNS.includes(p)?p:'birch';if(p===prn)return;if(perSize&&!locked)for(const k of PS){const el=setting(k);if(el)write(KEY+k+'_'+sfx(),el.value)}prn=p;write(KEY+'printer',p);sizeVals();save()},update,reset:()=>kept.clear(),paper:()=>{const q=profile();return{w:q.pageW,h:q.rowPitch}}}; // the page one printed row uses, in mm
  }
  window.GVProductStickers={mount,ready:()=>loadCatalogNames(),shortName,fullName:model=>catalogFull(model)};
 })();
