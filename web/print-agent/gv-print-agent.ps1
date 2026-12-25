@@ -49,6 +49,16 @@ $json.MaxJsonLength = [int]::MaxValue
 $enc = [Text.Encoding]::ASCII
 $calibrated = @{}
 
+# The page always asks for "TSC TE210", but Windows names a re-added printer "TSC TE210 (Copy 1)". Find the queue that is really
+# usable on this computer: connected before offline, then the Windows default, then the plain name.
+function Resolve-Queue($name) {
+  try {
+    $found = @(Get-WmiObject Win32_Printer | Where-Object { $_.Name -match ('^' + [regex]::Escape($name) + '( \(.+\))?$') })
+    if ($found.Count) { return [string]@($found | Sort-Object { [bool]$_.WorkOffline }, { -not $_.Default }, { $_.Name.Length }, Name)[0].Name }
+  } catch { Write-Host "อ่านรายชื่อเครื่องพิมพ์ไม่ได้: $_" }
+  return $name
+}
+
 function Build-Tspl($jobs, $w, $h, $g, $printer) {
   $key = "$printer|${w}x$h|$g"; $cal = -not $calibrated.ContainsKey($key); $calibrated[$key] = $true
   $ms = New-Object IO.MemoryStream
@@ -110,11 +120,12 @@ while ($true) {
           if (-not $Printers.ContainsKey($pr)) { Send-Reply $s 400 $cors ($json.Serialize(@{ error = "ยังไม่รองรับเครื่อง $pr" })) }
           elseif (-not ($w -gt 10 -and $w -lt 120 -and $h -gt 5 -and $h -le 200 -and $g -ge 0 -and $g -lt 10) -or -not $jobs.Count) { Send-Reply $s 400 $cors '{"error":"bad job"}' }
           else {
-            $data = Build-Tspl $jobs $w $h $g $pr
+            $queue = Resolve-Queue $pr
+            $data = Build-Tspl $jobs $w $h $g $queue
             # GV_PRINT_DRYRUN=<file>: write the TSPL to that file instead of the printer (testing)
-            $result = if ($env:GV_PRINT_DRYRUN) { [IO.File]::WriteAllBytes($env:GV_PRINT_DRYRUN, $data); 'OK' } else { [GvRawPrn]::Send($pr, $data) }
+            $result = if ($env:GV_PRINT_DRYRUN) { [IO.File]::WriteAllBytes($env:GV_PRINT_DRYRUN, $data); 'OK' } else { [GvRawPrn]::Send($queue, $data) }
             $n = 0; foreach ($j in $jobs) { $n += [int]$j['copies'] }
-            Write-Host "$(Get-Date -Format HH:mm:ss) $pr ${w}x$h gap $g · $n ใบ -> $result"
+            Write-Host "$(Get-Date -Format HH:mm:ss) $queue ${w}x$h gap $g · $n ใบ -> $result"
             Send-Reply $s $(if ($result -eq 'OK') { 200 } else { 500 }) $cors ($json.Serialize(@{ result = $result }))
           }
         } catch { Send-Reply $s 400 $cors ($json.Serialize(@{ error = "$($_.Exception.Message)" })) }

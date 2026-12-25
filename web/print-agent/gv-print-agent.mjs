@@ -40,6 +40,11 @@ public class RawPrn {
  }
 }
 "@
+# same as Resolve-Queue in gv-print-agent.ps1: "TSC TE210" may be installed as "TSC TE210 (Copy 1)"
+try {
+  $found = @(Get-WmiObject Win32_Printer | Where-Object { $_.Name -match ('^' + [regex]::Escape($Printer) + '( \\(.+\\))?$') })
+  if ($found.Count) { $Printer = [string]@($found | Sort-Object { [bool]$_.WorkOffline }, { -not $_.Default }, { $_.Name.Length }, Name)[0].Name }
+} catch {}
 Write-Output ([RawPrn]::Send($Printer, [System.IO.File]::ReadAllBytes($File)))
 `;
 const psFile = path.join(os.tmpdir(), 'gv-raw-print.ps1');
