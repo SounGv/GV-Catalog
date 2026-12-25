@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>พิมพ์ชื่อรุ่น</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f8fa;--ink:#18232b;--muted:#55636f;--line:#cfd8de;--accent:#185c45;--soft:#e8f2ed;--navy:#18364c}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Sarabun,"Segoe UI",sans-serif}
+.app-header{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;padding:12px 24px}.app-header img{height:34px}.app-header h1{margin:0;font-size:1.25rem}
+main{max-width:640px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+label.t{display:block;font-weight:700;margin-bottom:6px}
+#name{width:100%;min-height:64px;border:2px solid var(--accent);border-radius:12px;padding:8px 16px;font:inherit;font-size:1.4rem;font-weight:700;background:#fff}
+.prev{background:var(--soft);border-radius:12px;padding:14px;overflow:hidden}.scale{transform-origin:0 0}
+.empty{margin:0;color:var(--muted);text-align:center;line-height:92px}
+.q{display:flex;gap:8px;flex-wrap:wrap}.q button,.q input{min-height:56px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:1.2rem;font-weight:700}
+.q button{min-width:56px;padding:0 14px;cursor:pointer}.q input{width:110px;text-align:center}
+.st{border-radius:12px;padding:12px 16px;font-weight:700}.st.ok{background:var(--soft);color:var(--accent)}.st.no{background:#fff4d6;color:#6f5200}.st.bad{background:#fdeceb;color:#9b2a22}.st a{color:inherit}
+#go{min-height:72px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:1.35rem;font-weight:800;cursor:pointer}#go:disabled{background:#dfe5e9;color:#5f6d78;cursor:default}
+details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;min-height:44px;line-height:44px;color:var(--accent);font-weight:700}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:12px}.set select,.set button{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 12px;font:inherit}.set button{color:var(--accent);font-weight:700;cursor:pointer}.set .w{grid-column:1/-1}.set small{color:var(--muted)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media(max-width:560px){.set{grid-template-columns:1fr}}
+</style>
+<script defer src="../shared/JsBarcode.code128.min.js"></script><script defer src="../shared/agent-print.js?v=2"></script><script defer src="../shared/product-stickers.js?v=sn5"></script>
+</head><body>
+<a class="back" href="/">‹ กลับหน้าหลัก</a>
+<header class="app-header"><img src="/gv-logo.png" alt="Gadget Villa"><h1>พิมพ์ชื่อรุ่น</h1></header>
+<main>
+ <div><label class="t" for="name">ชื่อรุ่น</label><input id="name" autocomplete="off" autofocus placeholder="เช่น GOL-FILM-NB16AG"></div>
+ <div class="prev" id="prev"><p class="empty" id="empty">พิมพ์ชื่อรุ่น แล้วตัวอย่างจะขึ้นตรงนี้</p><div class="scale" id="scale"></div></div>
+ <div><label class="t" for="qty">จำนวน (ดวง)</label><div class="q"><input id="qty" type="number" inputmode="numeric" min="1" max="20000"><button type="button" data-q="3">3</button><button type="button" data-q="30">30</button><button type="button" data-q="60">60</button><button type="button" data-q="90">90</button></div></div>
+ <button type="button" id="go" disabled>พิมพ์</button>
+ <div class="st" id="st" role="status" hidden></div>
+ <details><summary>พิมพ์ไม่ตรงดวง / เปลี่ยนเครื่องหรือขนาด</summary>
+  <div class="set">
+   <div class="w" id="calBox"><button type="button" id="cal">ตั้งแนวสติกเกอร์ใหม่</button><small>กดแล้วรอจนกระดาษหยุด สติกเกอร์เปล่าจะเลื่อนออกมา 2-3 แถว</small></div>
+   <label>เครื่องพิมพ์<select id="printer"><option value="tsc">TSC TE210</option><option value="birch">Birch DP-4432B</option><option value="xprinter">Xprinter XP-H500E</option></select></label>
+   <label>ขนาดสติกเกอร์<select id="size"><option value="s3">3 ดวง/แถว · 32.3 × 20 มม.</option><option value="s2">2 ดวง/แถว · 50 × 30 มม.</option></select></label>
+  </div></details>
+</main>
+<!-- the shared sticker engine draws and prints; it keeps its own settings under "ModelName" and always uses the standard position -->
+<div id="engine" hidden></div>
+<script>
+addEventListener('DOMContentLoaded',()=>{
+ const $=id=>document.getElementById(id),KEY='gv-modelprint-printer';
+ const engine=GVProductStickers.mount($('engine'),{shop:'ModelName',design:'factory'}),eng=s=>$('engine').querySelector(s);
+ let saved=null;try{saved=localStorage.getItem(KEY)}catch{}
+ $('printer').value=['tsc','birch','xprinter'].includes(saved)?saved:'tsc';engine.setPrinter($('printer').value);
+ const size=eng('[data-set="size"]');setSize('s3'); // always opens on the usual roll: the size choice is tucked away, a remembered 2-across would go unseen
+ $('size').value=size.value;
+ function setSize(v){size.value=v;size.dispatchEvent(new Event('change',{bubbles:true}))}
+ const name=()=>$('name').value.trim(),qty=()=>Math.max(0,Math.min(20000,Math.floor(Number($('qty').value)||0)));
+ let up=null,note=null; // up: print program answers · note: the last print result, shown until something is changed
+
+ function draw(){
+  const t=name(),n=qty();
+  if(engine.reset)engine.reset();
+  engine.update(t?[{code:'TXT-'+t,model:t,qty:Math.max(1,n),status:'same',pick:true,show:'name'}]:[]);
+  const row=t&&eng('[data-el=preview] .st-row'),host=$('scale');host.innerHTML='';$('empty').hidden=!!row;host.style.cssText='';$('prev').style.height='';
+  if(row){const r=row.cloneNode(true);host.append(r);const b=r.getBoundingClientRect(),k=Math.min(2.2,($('prev').clientWidth-28)/b.width);host.style.width=b.width+'px';host.style.transform=`scale(${k})`;$('prev').style.height=b.height*k+28+'px'}
+  $('go').disabled=!t||!n;$('go').textContent=!t?'ใส่ชื่อรุ่นก่อน':!n?'ใส่จำนวนก่อน':`พิมพ์ ${n.toLocaleString()} ดวง`;
+  status();
+ }
+ function status(){
+  const tsc=$('printer').value==='tsc',s=$('st');$('calBox').hidden=!tsc;
+  if(note){s.hidden=false;s.className='st '+(note.ok?'ok':'bad');s.textContent=note.msg;return}
+  s.hidden=!tsc||up===null;s.className='st '+(up?'ok':'no');
+  s.innerHTML=up?'✓ พร้อมพิมพ์':'⚠ ยังไม่ได้เปิดโปรแกรมพิมพ์ · เปิด GV-Print.bat ก่อน · <a href="/tools/print-agent/index.html" target="_blank" rel="noopener">ดาวน์โหลด</a>';
+ }
+ async function ping(){const v=!!(window.GVAgent&&await GVAgent.ping());if(v!==up){up=v;status()}}
+ const change=()=>{note=null;draw()},print=()=>{if($('go').disabled)return;note=null;draw();eng('[data-act=print]').click()};
+ $('name').addEventListener('input',change);$('qty').addEventListener('input',change);
+ $('name').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('qty').focus();$('qty').select()}});
+ $('qty').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();print()}});
+ document.querySelector('.q').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b){$('qty').value=b.dataset.q;change()}});
+ $('go').addEventListener('click',print);
+ $('printer').addEventListener('change',()=>{try{localStorage.setItem(KEY,$('printer').value)}catch{}engine.setPrinter($('printer').value);change()});
+ $('size').addEventListener('change',()=>{setSize($('size').value);change()});
+ $('cal').addEventListener('click',()=>{note={ok:true,msg:'กำลังสั่งตั้งแนว…'};status();engine.calibrate()});
+ $('engine').addEventListener('gv-print',e=>{note=e.detail;status()});
+ addEventListener('resize',draw);draw();ping();setInterval(ping,5000);
+});
+</script>
+<script src="/tools/shared/back-link.js"></script>
+</body></html>
