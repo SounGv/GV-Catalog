@@ -59,10 +59,12 @@ function Resolve-Queue($name) {
   return $name
 }
 
-function Build-Tspl($jobs, $w, $h, $g, $printer) {
-  $key = "$printer|${w}x$h|$g"; $cal = -not $calibrated.ContainsKey($key); $calibrated[$key] = $true
+# OFFSET / SHIFT 0: a shift left behind by the Windows driver must not move our labels.
+# $force: the page's "ตั้งแนวสติกเกอร์ใหม่" button (paper moved or torn, new roll) - measure the gap again; it may come without labels.
+function Build-Tspl($jobs, $w, $h, $g, $printer, $force) {
+  $key = "$printer|${w}x$h|$g"; $cal = $force -or -not $calibrated.ContainsKey($key); $calibrated[$key] = $true
   $ms = New-Object IO.MemoryStream
-  $head = "SIZE $w mm,$h mm`r`nGAP $g mm,0 mm`r`n" + $(if ($cal) { "GAPDETECT`r`n" } else { '' }) + "DIRECTION $Direction`r`nREFERENCE 0,0`r`nSET TEAR ON`r`n"
+  $head = "SIZE $w mm,$h mm`r`nGAP $g mm,0 mm`r`n" + $(if ($cal) { "GAPDETECT`r`n" } else { '' }) + "DIRECTION $Direction`r`nREFERENCE 0,0`r`nOFFSET 0 mm`r`nSHIFT 0`r`nSET TEAR ON`r`n"
   $b = $enc.GetBytes($head); $ms.Write($b, 0, $b.Length)
   foreach ($j in $jobs) {
     $bits = [Convert]::FromBase64String([string]$j['data']); $jw = [int]$j['w']; $jh = [int]$j['h']; $wb = $jw / 8
@@ -107,7 +109,7 @@ while ($true) {
     if ($ok) { $cors = @{ 'Access-Control-Allow-Origin' = $origin; 'Vary' = 'Origin'; 'Access-Control-Allow-Headers' = 'content-type'; 'Access-Control-Allow-Methods' = 'GET,POST,OPTIONS'; 'Access-Control-Allow-Private-Network' = 'true' } }
     if ($method -eq 'OPTIONS') { Send-Reply $s $(if ($ok) { 204 } else { 403 }) $cors $null }
     elseif ($origin -and -not $ok) { Send-Reply $s 403 @{} '{"error":"origin not allowed"}' }
-    elseif ($method -eq 'GET' -and $url -eq '/ping') { Send-Reply $s 200 $cors ('{"ok":true,"printers":' + $json.Serialize(@($Printers.Keys)) + '}') }
+    elseif ($method -eq 'GET' -and $url -eq '/ping') { Send-Reply $s 200 $cors ('{"ok":true,"printers":' + $json.Serialize(@($Printers.Keys)) + ',"version":2}') }
     elseif ($method -eq 'POST' -and $url -eq '/print') {
       $len = [int]$H['content-length']
       if ($len -le 0 -or $len -gt 80000000) { Send-Reply $s 400 $cors '{"error":"bad job"}' }
@@ -116,12 +118,12 @@ while ($true) {
         while ($got -lt $len) { $n = $s.Read($buf, $got, $len - $got); if ($n -le 0) { break }; $got += $n }
         try {
           $b = $json.DeserializeObject([Text.Encoding]::UTF8.GetString($buf, 0, $got))
-          $pr = [string]$b['printer']; $w = [double]$b['widthMm']; $h = [double]$b['heightMm']; $g = [double]$b['gapMm']; $jobs = @($b['jobs'])
+          $pr = [string]$b['printer']; $w = [double]$b['widthMm']; $h = [double]$b['heightMm']; $g = [double]$b['gapMm']; $jobs = @($b['jobs'] | Where-Object { $_ }); $force = [bool]$b['calibrate']
           if (-not $Printers.ContainsKey($pr)) { Send-Reply $s 400 $cors ($json.Serialize(@{ error = "ยังไม่รองรับเครื่อง $pr" })) }
-          elseif (-not ($w -gt 10 -and $w -lt 120 -and $h -gt 5 -and $h -le 200 -and $g -ge 0 -and $g -lt 10) -or -not $jobs.Count) { Send-Reply $s 400 $cors '{"error":"bad job"}' }
+          elseif (-not ($w -gt 10 -and $w -lt 120 -and $h -gt 5 -and $h -le 200 -and $g -ge 0 -and $g -lt 10) -or -not ($jobs.Count -or $force)) { Send-Reply $s 400 $cors '{"error":"bad job"}' }
           else {
             $queue = Resolve-Queue $pr
-            $data = Build-Tspl $jobs $w $h $g $queue
+            $data = Build-Tspl $jobs $w $h $g $queue $force
             # GV_PRINT_DRYRUN=<file>: write the TSPL to that file instead of the printer (testing)
             $result = if ($env:GV_PRINT_DRYRUN) { [IO.File]::WriteAllBytes($env:GV_PRINT_DRYRUN, $data); 'OK' } else { [GvRawPrn]::Send($queue, $data) }
             $n = 0; foreach ($j in $jobs) { $n += [int]$j['copies'] }

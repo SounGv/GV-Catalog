@@ -63,10 +63,10 @@ function sendRaw(printer, bytes) {
 // The printer learns the real label length and gap (GAPDETECT) the first time a size is printed after this program starts,
 // and whenever the size changes, so a roll change or a drifting sensor can't throw the rows off. GV_PRINT_AUTOCAL=0 turns it off.
 const calibrated = new Map();
-function tspl(job, widthMm, heightMm, gapMm, printer) {
-  const key = `${printer}|${widthMm}x${heightMm}|${gapMm}`, cal = process.env.GV_PRINT_AUTOCAL !== '0' && !calibrated.has(key);
+function tspl(job, widthMm, heightMm, gapMm, printer, force) {
+  const key = `${printer}|${widthMm}x${heightMm}|${gapMm}`, cal = force || (process.env.GV_PRINT_AUTOCAL !== '0' && !calibrated.has(key)); // force = the page's calibrate button
   if (cal) calibrated.set(key, Date.now());
-  const parts = [Buffer.from(`SIZE ${widthMm} mm,${heightMm} mm\r\nGAP ${gapMm} mm,0 mm\r\n${cal ? 'GAPDETECT\r\n' : ''}DIRECTION ${DIRECTION}\r\nREFERENCE 0,0\r\nSET TEAR ON\r\n`)];
+  const parts = [Buffer.from(`SIZE ${widthMm} mm,${heightMm} mm\r\nGAP ${gapMm} mm,0 mm\r\n${cal ? 'GAPDETECT\r\n' : ''}DIRECTION ${DIRECTION}\r\nREFERENCE 0,0\r\nOFFSET 0 mm\r\nSHIFT 0\r\nSET TEAR ON\r\n`)];
   for (const j of job) {
     const bits = Buffer.from(j.data, 'base64'), wb = j.w / 8;
     if (j.w % 8 || bits.length !== wb * j.h) throw new Error('bad bitmap');
@@ -94,7 +94,7 @@ http.createServer((req, res) => {
   const ok = cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(ok ? 204 : 403); return res.end(); }
   if (!ok && req.headers.origin) return reply(res, 403, { error: 'origin not allowed' });
-  if (req.method === 'GET' && req.url === '/ping') return reply(res, 200, { ok: true, printers: Object.keys(PRINTERS) });
+  if (req.method === 'GET' && req.url === '/ping') return reply(res, 200, { ok: true, printers: Object.keys(PRINTERS), version: 2 });
   if (req.method === 'POST' && req.url === '/print') {
     const chunks = []; let size = 0;
     req.on('data', c => { size += c.length; if (size > 80e6) req.destroy(); else chunks.push(c); });
@@ -103,8 +103,8 @@ http.createServer((req, res) => {
         const b = JSON.parse(Buffer.concat(chunks).toString('utf8'));
         if (!PRINTERS[b.printer]) return reply(res, 400, { error: `ยังไม่รองรับเครื่อง ${b.printer}` });
         const w = Number(b.widthMm), h = Number(b.heightMm), g = Number(b.gapMm);
-        if (!(w > 10 && w < 120 && h > 5 && h <= 200 && g >= 0 && g < 10) || !Array.isArray(b.jobs) || !b.jobs.length) return reply(res, 400, { error: 'bad job' });
-        const result = await sendRaw(b.printer, tspl(b.jobs, w, h, g, b.printer));
+        if (!(w > 10 && w < 120 && h > 5 && h <= 200 && g >= 0 && g < 10) || !Array.isArray(b.jobs) || !(b.jobs.length || b.calibrate)) return reply(res, 400, { error: 'bad job' });
+        const result = await sendRaw(b.printer, tspl(b.jobs, w, h, g, b.printer, !!b.calibrate));
         console.log(new Date().toLocaleTimeString(), b.printer, `${w}x${h} gap ${g}`, b.jobs.reduce((a, j) => a + j.copies, 0), 'rows ->', result);
         reply(res, result === 'OK' ? 200 : 500, { result });
       } catch (e) { reply(res, 400, { error: String(e.message || e) }); }
