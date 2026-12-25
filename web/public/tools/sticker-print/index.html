@@ -266,14 +266,18 @@ a.back+.app-header{display:flex!important;align-items:center;gap:12px}.app-heade
  function nudge(k,delta,lo,hi){const v=Math.max(lo,Math.min(hi,Math.round((val(k)+delta)*100)/100));$(k).value=v;setEngine(k,v);refresh();const hit=limit();$('edge').hidden=!hit}
  function syncSeg(){for(const b of $('seg').children)b.classList.toggle('on',b.dataset.s===engSet('size').value)}
  function setEngine(k,v){const el=engSet(k);if(!el)return;el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))}
+ // Some SKUs contain spaces, and the same model can be in Catalog twice ("GOL-FILM-NB 16:10SLIM AG" without a barcode and
+ // "GOL-FILM-NB16:10SLIM-AG" with one): compare the whole text without spaces and dashes, the ones with a barcode first
+ const squash=v=>norm(v).replace(/[\s-]+/g,'');
+ function findSame(text){const t=squash(text);return t?[...catalog.values()].filter(p=>squash(p.sku)===t).sort((a,b)=>!!barcodeOf(b).code-!!barcodeOf(a).code):[]}
  function search(text){
-  const token=String(text).trim().split(/[\s,;]+/)[0];$('pick').innerHTML='';
+  const full=String(text).trim(),first=full.split(/[\s,;]+/)[0],same=/\s/.test(full)?findSame(full):[],token=same.length?full:first;$('pick').innerHTML='';
   if(!token)return;
-  if(!ready){pending=token;msg('กำลังโหลดข้อมูลสินค้า…');return}
-  const hits=find(token);
-  if(!hits.length){current=null;$('foundCard').hidden=$('printCard').hidden=$('goBox').hidden=true;engine.update([]);msg(`ไม่พบรุ่น ${token} ใน Catalog · ตรวจเลข SKU อีกครั้ง`,'bad');return}
-  if(hits.length>1){msg(`พบ ${hits.length} รุ่น · เลือกรุ่นที่ต้องการ`,'warn');
-   $('pick').innerHTML=hits.map(p=>`<button type="button" data-sku="${p.sku}">${p.sku}</button>`).join('');return}
+  if(!ready){pending=full;msg('กำลังโหลดข้อมูลสินค้า…');return}
+  let hits=same.length?same:find(token);if(!hits.length)hits=findSame(token);
+  if(!hits.length){current=null;$('foundCard').hidden=$('printCard').hidden=$('goBox').hidden=true;engine.update([]);msg(`ไม่พบรุ่น ${full} ใน Catalog · ตรวจเลข SKU อีกครั้ง`,'bad');return}
+  if(hits.length>1){current=null;$('foundCard').hidden=$('printCard').hidden=$('goBox').hidden=true;engine.update([]);msg(`พบ ${hits.length} รุ่น · เลือกรุ่นที่ต้องการ`,'warn');
+   $('pick').innerHTML=hits.map(p=>`<button type="button" data-sku="${p.sku}">${p.sku}${barcodeOf(p).code?'':' · ไม่มีบาร์โค้ด'}</button>`).join('');return}
   msg('');show(hits[0]);
  }
  function init(){
