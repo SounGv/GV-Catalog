@@ -9,16 +9,16 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Sarabun,"Segoe
 main{max-width:860px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .t{display:block;font-weight:700;margin-bottom:6px;padding:0}
 fieldset{border:0;margin:0;padding:0;min-width:0}.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.kinds label{position:relative;display:grid;gap:8px;padding:12px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;text-align:center;font-weight:700}
+.kinds label{position:relative;display:block;padding:12px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
 .kinds input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-.kinds img{width:100%;aspect-ratio:2;border:1px solid var(--line);border-radius:8px;background:#fff}
+.kinds img{display:block;width:100%;aspect-ratio:2;border:1px solid var(--line);border-radius:8px;background:#fff}
 .kinds label:has(:checked){border-color:var(--accent);background:var(--soft)}.kinds label:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 .q{display:flex;gap:8px;flex-wrap:wrap}.q button,.q input{min-height:56px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:1.2rem;font-weight:700}
 .q button{min-width:56px;padding:0 14px;cursor:pointer}.q input{width:110px;text-align:center}
 #go{min-height:72px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:1.35rem;font-weight:800;cursor:pointer}#go:disabled{background:#dfe5e9;color:#5f6d78;cursor:default}
 .paper{margin:0;color:var(--muted)}.paper b{color:var(--ink)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-@media(max-width:600px){.kinds{grid-template-columns:1fr}.kinds label{grid-template-columns:140px 1fr;align-items:center;text-align:left}}
+@media(max-width:600px){.kinds{grid-template-columns:1fr}.kinds label{max-width:300px}}
 #sheet{display:none}
 @media print{
  @page{size:50mm 25mm;margin:0}
@@ -31,9 +31,9 @@ fieldset{border:0;margin:0;padding:0;min-width:0}.kinds{display:grid;grid-templa
 <header class="app-header"><img src="/gv-logo.png" alt="Gadget Villa"><h1>พิมพ์สติกเกอร์สวิตช์</h1></header>
 <main>
  <fieldset><legend class="t">เลือกสวิตช์</legend><div class="kinds">
-  <label><input type="radio" name="kind" value="berry" checked><img src="berry.svg" alt="">Berry Frost</label>
-  <label><input type="radio" name="kind" value="white"><img src="white.svg" alt="">White</label>
-  <label><input type="radio" name="kind" value="brown"><img src="brown.svg" alt="">Brown</label>
+  <label><input type="radio" name="kind" value="berry" aria-label="Berry Frost" checked><img src="berry.svg" alt=""></label>
+  <label><input type="radio" name="kind" value="white" aria-label="White"><img src="white.svg" alt=""></label>
+  <label><input type="radio" name="kind" value="brown" aria-label="Brown"><img src="brown.svg" alt=""></label>
  </div></fieldset>
  <div><label class="t" for="qty">จำนวน (ดวง)</label><div class="q"><input id="qty" type="number" inputmode="numeric" min="1" max="1000"><button type="button" data-q="1">1</button><button type="button" data-q="10">10</button><button type="button" data-q="50">50</button><button type="button" data-q="100">100</button></div></div>
  <button type="button" id="go" disabled>พิมพ์</button>
@@ -46,7 +46,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}.kinds{display:grid;grid-templa
  const kind=()=>document.querySelector('[name=kind]:checked'),qty=()=>Math.floor(Number($('qty').value)||0);
  function draw(){
   const n=qty(),ok=n>=1&&n<=MAX;$('go').disabled=!ok;
-  $('go').textContent=n>MAX?`พิมพ์ได้ครั้งละไม่เกิน ${MAX.toLocaleString()} ดวง`:!ok?'ใส่จำนวนก่อน':`พิมพ์ ${kind().parentElement.textContent.trim()} ${n.toLocaleString()} ดวง`;
+  $('go').textContent=n>MAX?`พิมพ์ได้ครั้งละไม่เกิน ${MAX.toLocaleString()} ดวง`:!ok?'ใส่จำนวนก่อน':`พิมพ์ ${kind().getAttribute('aria-label')} ${n.toLocaleString()} ดวง`;
  }
  // one page per sticker, printed by the browser; wait for the picture so the first sticker is never blank
  async function print(){
