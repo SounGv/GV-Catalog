@@ -38,6 +38,7 @@ const TOP_STATIC = [STICKER_PRINT, WAREHOUSE_MAP];
 
 const STATIC_TOOLS = [
   { href: "/tools/model-print/index.html", label: "พิมพ์ชื่อรุ่น (สติกเกอร์)" },
+  { href: "/tools/switch-print/index.html", label: "พิมพ์สติกเกอร์สวิตช์" },
   { href: "/tools/jaymart/branch-order-validator.html", label: "แปลงไฟล์ PO Jaymart" },
   { href: "/tools/ais/gv-po-label-system.html", label: "แปลงไฟล์ PO AIS" },
   { href: "/tools/itcity/index.html", label: "แปลงไฟล์ PO IT City" },

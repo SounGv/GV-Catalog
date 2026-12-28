@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>พิมพ์สติกเกอร์สวิตช์</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f8fa;--ink:#18232b;--muted:#55636f;--line:#cfd8de;--accent:#185c45;--soft:#e8f2ed;--navy:#18364c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Sarabun,"Segoe UI",sans-serif}
+.app-header{display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;padding:12px 24px}.app-header img{height:34px}.app-header h1{margin:0;font-size:1.25rem}
+main{max-width:860px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.t{display:block;font-weight:700;margin-bottom:6px;padding:0}
+fieldset{border:0;margin:0;padding:0;min-width:0}.kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kinds label{position:relative;display:block;padding:12px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.kinds input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.lab{display:block;overflow:hidden;aspect-ratio:2;border:1px solid var(--line);border-radius:8px;background:#fff}.lab img{display:block;width:100%;height:100%;user-select:none}
+.kinds label:has(:checked),.kinds label:has(:checked) input{cursor:grab;touch-action:none}.kinds.drag label,.kinds.drag input{cursor:grabbing!important}
+.mv{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;color:var(--muted)}.mv span{flex:1 1 220px}.mv span.warn{color:#9b2a22;font-weight:700}.mv button{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--accent);padding:0 12px;font:inherit;font-weight:700;cursor:pointer}[hidden]{display:none!important}
+.kinds label:has(:checked){border-color:var(--accent);background:var(--soft)}.kinds label:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.q{display:flex;gap:8px;flex-wrap:wrap}.q button,.q input{min-height:56px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:1.2rem;font-weight:700}
+.q button{min-width:56px;padding:0 14px;cursor:pointer}.q input{width:110px;text-align:center}
+#go{min-height:72px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:1.35rem;font-weight:800;cursor:pointer}#go:disabled{background:#dfe5e9;color:#5f6d78;cursor:default}
+.paper{margin:0;color:var(--muted)}.paper b{color:var(--ink)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media(max-width:600px){.kinds{grid-template-columns:1fr}.kinds label{max-width:300px}}
+#sheet{display:none}
+@media print{
+ @page{size:50mm 25mm;margin:0}
+ html,body{width:50mm!important;margin:0!important;padding:0!important;background:#fff!important}
+ body>:not(#sheet){display:none!important}
+ #sheet{display:block}#sheet div{width:50mm;height:25mm;overflow:hidden;break-after:page}#sheet div:last-child{break-after:auto}#sheet img{display:block;width:50mm;height:25mm}
+}
+</style></head><body>
+<a class="back" href="/">‹ กลับหน้าหลัก</a>
+<header class="app-header"><img src="/gv-logo.png" alt="Gadget Villa"><h1>พิมพ์สติกเกอร์สวิตช์</h1></header>
+<main>
+ <fieldset><legend class="t">เลือกสวิตช์</legend><div class="kinds">
+  <label><input type="radio" name="kind" value="berry" aria-label="Berry Frost" checked><span class="lab"><img src="berry.svg" alt="" draggable="false"></span></label>
+  <label><input type="radio" name="kind" value="white" aria-label="White"><span class="lab"><img src="white.svg" alt="" draggable="false"></span></label>
+  <label><input type="radio" name="kind" value="brown" aria-label="Brown"><span class="lab"><img src="brown.svg" alt="" draggable="false"></span></label>
+ </div>
+ <div class="mv"><span id="mvText" role="status"></span><button type="button" id="mvReset" hidden>กลับที่เดิม</button><button type="button" data-mv="-0.5,0" aria-label="ขยับซ้าย">←</button><button type="button" data-mv="0,-0.5" aria-label="ขยับขึ้น">↑</button><button type="button" data-mv="0,0.5" aria-label="ขยับลง">↓</button><button type="button" data-mv="0.5,0" aria-label="ขยับขวา">→</button></div></fieldset>
+ <div><label class="t" for="qty">จำนวน (ดวง)</label><div class="q"><input id="qty" type="number" inputmode="numeric" min="1" max="1000"><button type="button" data-q="1">1</button><button type="button" data-q="10">10</button><button type="button" data-q="50">50</button><button type="button" data-q="100">100</button></div></div>
+ <button type="button" id="go" disabled>พิมพ์</button>
+ <p class="paper">ม้วนสติกเกอร์ <b>50 × 25 มม. ดวงเดี่ยว</b> · ไดรเวอร์ TSC TE210: กระดาษ 50 × 25 มม. · Stock เลือก <b>Labels with gaps</b> · Gap 2 มม.<br>ในหน้าต่างพิมพ์: Scale 100% · Margins None</p>
+</main>
+<div id="sheet" aria-hidden="true"></div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id),MAX=1000;
+ const kind=()=>document.querySelector('[name=kind]:checked'),qty=()=>Math.floor(Number($('qty').value)||0);
+ function draw(){
+  const n=qty(),ok=n>=1&&n<=MAX;$('go').disabled=!ok;
+  $('go').textContent=n>MAX?`พิมพ์ได้ครั้งละไม่เกิน ${MAX.toLocaleString()} ดวง`:!ok?'ใส่จำนวนก่อน':`พิมพ์ ${kind().getAttribute('aria-label')} ${n.toLocaleString()} ดวง`;
+ }
+ // moving the picture (mm) makes up for a printer that prints a little off; the same for every switch, kept on this computer
+ const KEY='gv-switchprint-pos',LIM=5,EDGE={berry:[2.5,1.4],white:[1.7,1.4],brown:[1.7,1.4]}; // EDGE: white space around each drawing, mm
+ let x=0,y=0,from=null;try{const v=JSON.parse(localStorage.getItem(KEY));if(v)[x,y]=[fix(v[0]),fix(v[1])]}catch{}
+ function fix(v){return Math.max(-LIM,Math.min(LIM,Math.round((Number(v)||0)*4)/4))}
+ const shift=()=>`translate(${x/50*100}%,${y/25*100}%)`;
+ function move(a,b){x=fix(a);y=fix(b);try{localStorage.setItem(KEY,JSON.stringify([x,y]))}catch{}where()}
+ function where(){
+  for(const i of document.querySelectorAll('.lab img'))i.style.transform=shift();
+  const [ex,ey]=EDGE[kind().value],out=Math.abs(x)>ex||Math.abs(y)>ey;
+  $('mvReset').hidden=!x&&!y;$('mvText').className=out?'warn':'';
+  $('mvText').textContent=x||y?'ขยับไว้: '+[x&&`${x>0?'ขวา':'ซ้าย'} ${Math.abs(x)} มม.`,y&&`${y>0?'ลง':'ขึ้น'} ${Math.abs(y)} มม.`].filter(Boolean).join(' · ')+(out?' · ลายเลยขอบ ส่วนที่เลยจะไม่ถูกพิมพ์':''):'ลากที่รูปสติกเกอร์เพื่อขยับตำแหน่งพิมพ์';
+ }
+ const kinds=document.querySelector('.kinds');
+ kinds.addEventListener('pointerdown',e=>{const l=e.target.closest('label');if(!l||e.button)return;const k=l.querySelector('input');if(!k.checked){if(e.pointerType==='touch')return;k.checked=true;draw();where()}from={px:e.clientX,py:e.clientY,x,y,mm:50/l.querySelector('.lab').getBoundingClientRect().width};l.setPointerCapture(e.pointerId);kinds.classList.add('drag')});
+ kinds.addEventListener('pointermove',e=>{if(from)move(from.x+(e.clientX-from.px)*from.mm,from.y+(e.clientY-from.py)*from.mm)});
+ for(const t of ['pointerup','pointercancel'])kinds.addEventListener(t,()=>{from=null;kinds.classList.remove('drag')});
+ document.querySelector('.mv').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(b){const [a,c]=b.dataset.mv.split(',').map(Number);move(x+a,y+c)}});
+ $('mvReset').addEventListener('click',()=>move(0,0));
+ // one page per sticker, printed by the browser; wait for the picture so the first sticker is never blank
+ async function print(){
+  if($('go').disabled)return;
+  const src=kind().value+'.svg',n=qty();
+  $('sheet').replaceChildren(...Array.from({length:n},()=>{const d=document.createElement('div'),i=Object.assign(new Image(),{src,alt:''});i.style.transform=shift();d.append(i);return d}));
+  await Promise.all([...$('sheet').querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
+  window.print();
+ }
+ kinds.addEventListener('change',()=>{draw();where()});$('qty').addEventListener('input',draw);
+ $('qty').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();print()}});
+ document.querySelector('.q').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b){$('qty').value=b.dataset.q;draw()}});
+ $('go').addEventListener('click',print);draw();where();
+})();
+</script>
+<script src="/tools/shared/back-link.js"></script>
+</body></html>
